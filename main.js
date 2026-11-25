@@ -705,6 +705,7 @@ import { createClient } from '@supabase/supabase-js';
                 <input type="file" id="enqQuickFile" name="quick_reference" accept="image/*" multiple hidden />
                 <div class="enq__drop-empty"><p><span class="upload-copy--desktop">Click to add reference images</span><span class="upload-copy--mobile">Tap to add reference images</span></p><small>Up to three pictures, 20 MB each.</small></div>
               </div>
+              <div id="enqGalleryReferenceNote" class="enq__note" hidden></div>
               <div class="enq__thumbs" id="enqQuickThumbs"></div>
               <div class="enq__drop-status" id="enqQuickUploadStatus" hidden></div>
             </div>
@@ -737,7 +738,6 @@ import { createClient } from '@supabase/supabase-js';
                 <input type="file" id="enqFile" accept="image/*" multiple hidden />
                 <div class="enq__drop-empty"><p><span class="upload-copy--desktop">Drag images here, or click to browse</span><span class="upload-copy--mobile">Tap to choose pictures</span></p><small>Up to six pictures, 20 MB each.</small></div>
               </div>
-              <small class="enq__note" id="enqGalleryReferenceNote" hidden></small>
               <div class="enq__thumbs" id="enqThumbs"></div>
               <div class="enq__drop-status" hidden></div>
             </div>
@@ -913,7 +913,7 @@ import { createClient } from '@supabase/supabase-js';
       quickMode = mode === 'quick';
       quickProduct = product;
       if (!submitted) {
-        setGalleryReference(quickMode ? null : galleryPhoto);
+        setGalleryReference(quickMode ? galleryPhoto : null, quickMode ? product : null);
         // Every new enquiry needs a fresh date unless the customer deliberately
         // started it from an account calendar day or a saved occasion.
         const dateInput = quickMode ? quickDateEl : odEl;
@@ -956,7 +956,7 @@ import { createClient } from '@supabase/supabase-js';
     }
     // Closing mid-form offers a personal call back instead of just leaving.
     function attemptClose() {
-      if (!open || customSubmitting) return;
+      if (!open || customSubmitting || quickSubmitting) return;
       if (started()) { exitPanel.hidden = false; const n = $('#enqCallNum', overlay); if (n) setTimeout(() => n.focus(), 60); }
       else hardClose();
     }
@@ -999,10 +999,7 @@ import { createClient } from '@supabase/supabase-js';
     const fileInput = $('#enqFile', overlay);
     const dropStatus = $('.enq__drop-status', steps[1]);
     const thumbs = $('#enqThumbs', overlay);
-    const galleryReferenceNote = $('#enqGalleryReferenceNote', overlay);
-    let galleryReference = null;
     let customSubmitting = false;
-    let lastReferenceMode = null;
     const setStatus = (msg) => { if (!dropStatus) return; if (msg) { dropStatus.hidden = false; dropStatus.textContent = msg; } else { dropStatus.hidden = true; dropStatus.textContent = ''; } };
     const looksImage = (file) => Boolean(imageMime(file));
     const storeInspiration = async (file, filename, mime) => {
@@ -1021,48 +1018,12 @@ import { createClient } from '@supabase/supabase-js';
       if (thumb.dataset.preview) URL.revokeObjectURL(thumb.dataset.preview);
     };
 
-    function setGalleryReference(photo) {
-      // Only the gallery lightbox passes this internal slug, never a URL or
-      // a field supplied by the visitor. Only fixed, same-origin JPGs are read.
-      const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(photo?.slug || '') ? photo.slug : '';
-      const nextMode = quickMode ? 'quick' : slug ? 'gallery:' + slug : 'custom';
-      if (lastReferenceMode !== nextMode) {
-        Array.from(thumbs.children).forEach(releaseThumbPreview);
-        thumbs.replaceChildren();
-        galleryReference = null;
-        setStatus('');
-      }
-      lastReferenceMode = nextMode;
-      galleryReferenceNote.hidden = !slug;
-      galleryReferenceNote.textContent = !slug ? '' : 'First reference: ' + (photo.title || 'selected gallery photo') + '. You can add up to five more pictures.';
-      if (!slug || galleryReference) return;
-      const url = '/images/gallery/' + slug + '-1080.jpg';
-      const thumb = document.createElement('div');
-      thumb.className = 'enq__thumb';
-      const img = document.createElement('img');
-      img.alt = photo.title ? 'Selected gallery reference: ' + photo.title : 'Selected gallery reference';
-      img.src = url;
-      thumb.appendChild(img);
-      thumbs.prepend(thumb);
-      galleryReference = { slug, url, thumb };
-    }
-
-    async function saveGalleryReference() {
-      const ref = galleryReference;
-      if (!ref || ref.thumb.dataset.url) return;
-      const res = await fetch(ref.url, { mode: 'same-origin', redirect: 'error' });
-      if (!res.ok || !/^image\/jpeg(?:;|$)/i.test(res.headers.get('content-type') || '')) throw new Error('gallery photo did not load');
-      const image = await res.blob();
-      if (!image.size || image.size > MAX_INSPIRATION_IMAGE_BYTES) throw new Error('invalid gallery photo size');
-      ref.thumb.dataset.url = await storeInspiration(image, ref.slug + '-1080.jpg', 'image/jpeg');
-    }
-
     async function uploadOne(file) {
       if (!file || customSubmitting) return;
       if (!looksImage(file)) { setStatus('One of those was not an image, so I skipped it.'); return; }
       if (file.size > MAX_INSPIRATION_IMAGE_BYTES) { setStatus(file.name + ' is over 20 MB, try a smaller one.'); return; }
       if (thumbs.children.length >= MAX_INSPIRATION_PHOTOS) {
-        setStatus(galleryReference ? 'You can add up to five more pictures with this gallery reference.' : 'You can add up to six pictures.');
+        setStatus('You can add up to six pictures.');
         return;
       }
       const thumb = document.createElement('div');
@@ -1123,14 +1084,6 @@ import { createClient } from '@supabase/supabase-js';
       const spin = $('.enq__spinner', overlay);
       customSubmitting = true;
       btn.disabled = true; txt.style.opacity = '0'; spin.hidden = false;
-      try {
-        await saveGalleryReference();
-      } catch {
-        customSubmitting = false;
-        spin.hidden = true; txt.style.opacity = '1'; btn.disabled = false;
-        err.textContent = 'The selected gallery photo could not be attached. Please try again.';
-        return;
-      }
       const inspirationUrls = Array.from(thumbs.children, (thumb) => thumb.dataset.url).filter(Boolean);
       const notes = [val('flavours'), val('colours_and_themes')].filter(Boolean).join('\n');
       const payload = {
@@ -1173,8 +1126,12 @@ import { createClient } from '@supabase/supabase-js';
     const quickFileInput = $('#enqQuickFile', overlay);
     const quickThumbs = $('#enqQuickThumbs', overlay);
     const quickUploadStatus = $('#enqQuickUploadStatus', overlay);
-    const quickInspirationUrls = [];
-    let quickUploadInProgress = false;
+    const galleryReferenceNote = $('#enqGalleryReferenceNote', overlay);
+    let galleryReference = null;
+    let quickReferenceMode = null;
+    let quickReferenceEpoch = 0;
+    let quickUploading = false;
+    let quickSubmitting = false;
 
     const setQuickUploadStatus = (message) => {
       if (!quickUploadStatus) return;
@@ -1182,26 +1139,59 @@ import { createClient } from '@supabase/supabase-js';
       quickUploadStatus.textContent = message || '';
     };
 
+    function setGalleryReference(photo, product) {
+      // Only the gallery lightbox passes this internal slug, never a URL or
+      // a field supplied by the visitor. Only fixed, same-origin JPGs are read.
+      const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(photo?.slug || '') ? photo.slug : '';
+      const nextMode = slug ? 'gallery:' + slug : product === null ? 'custom' : 'quick:' + product;
+      if (quickReferenceMode !== nextMode) {
+        Array.from(quickThumbs.children).forEach(releaseThumbPreview);
+        quickThumbs.replaceChildren();
+        quickReferenceEpoch++;
+        quickUploading = false;
+        galleryReference = null;
+        setQuickUploadStatus('');
+      }
+      quickReferenceMode = nextMode;
+      galleryReferenceNote.hidden = !slug;
+      galleryReferenceNote.textContent = !slug ? '' : 'First reference: ' + (photo.title || 'selected gallery photo') + '. You can add up to two more pictures.';
+      if (!slug || galleryReference) return;
+      const url = '/images/gallery/' + slug + '-1080.jpg';
+      const thumb = document.createElement('div');
+      thumb.className = 'enq__thumb';
+      const img = document.createElement('img');
+      img.alt = photo.title ? 'Selected gallery reference: ' + photo.title : 'Selected gallery reference';
+      img.src = url;
+      thumb.appendChild(img);
+      quickThumbs.prepend(thumb);
+      galleryReference = { slug, url, thumb };
+    }
+
+    async function saveGalleryReference() {
+      const ref = galleryReference;
+      if (!ref || ref.thumb.dataset.url) return;
+      const res = await fetch(ref.url, { mode: 'same-origin', redirect: 'error' });
+      if (!res.ok || !/^image\/jpeg(?:;|$)/i.test(res.headers.get('content-type') || '')) throw new Error('gallery photo did not load');
+      const image = await res.blob();
+      if (!image.size || image.size > MAX_INSPIRATION_IMAGE_BYTES) throw new Error('invalid gallery photo size');
+      ref.thumb.dataset.url = await storeInspiration(image, ref.slug + '-1080.jpg', 'image/jpeg');
+    }
+
     const removeQuickReference = (thumb) => {
-      const path = thumb?.dataset.url;
-      const index = quickInspirationUrls.indexOf(path);
-      if (index > -1) quickInspirationUrls.splice(index, 1);
+      if (thumb) releaseThumbPreview(thumb);
       thumb?.remove();
       setQuickUploadStatus('');
     };
 
-    const uploadQuickReference = async (file) => {
-      if (!file) return;
+    const uploadQuickReference = async (file, epoch) => {
+      if (!file || epoch !== quickReferenceEpoch) return;
       if (!looksImage(file)) { setQuickUploadStatus('Please choose an image file.'); return; }
       if (file.size > MAX_INSPIRATION_IMAGE_BYTES) { setQuickUploadStatus(file.name + ' is over 20 MB. Please choose a smaller image.'); return; }
-      if (quickUploadInProgress) { setQuickUploadStatus('Your image is still uploading.'); return; }
-      if ((quickThumbs?.children.length || 0) >= MAX_QUICK_REFERENCE_PHOTOS) { setQuickUploadStatus('You can add up to three images.'); return; }
-
       const thumb = document.createElement('div');
       thumb.className = 'enq__thumb is-loading';
       const img = document.createElement('img');
       img.alt = 'Your reference image';
-      try { img.src = URL.createObjectURL(file); } catch (e) {}
+      try { thumb.dataset.preview = URL.createObjectURL(file); img.src = thumb.dataset.preview; } catch (e) {}
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'enq__thumb-x';
@@ -1209,35 +1199,26 @@ import { createClient } from '@supabase/supabase-js';
       remove.textContent = '×';
       const spin = document.createElement('span');
       spin.className = 'enq__thumb-spin';
-      thumb.appendChild(img); thumb.appendChild(spin); thumb.appendChild(remove);
-      quickThumbs?.appendChild(thumb);
-      quickUploadInProgress = true;
+      thumb.append(img, spin, remove);
+      quickThumbs.appendChild(thumb);
       setQuickUploadStatus('Uploading your image...');
-
-      const safeName = (file.name || 'reference.jpg').replace(/[^\w.]+/g, '_');
-      const path = 'enq-' + Math.random().toString(36).slice(2) + '-' + safeName;
       try {
-        const res = await fetch(SB_URL + '/storage/v1/object/inspiration-photos/' + encodeURIComponent(path), {
-          method: 'POST',
-          headers: { apikey: SB_ANON, Authorization: 'Bearer ' + SB_ANON, 'Content-Type': imageMime(file) },
-          body: file,
-        });
-        if (!res.ok) throw new Error(await res.text());
-        quickInspirationUrls.push(path);
+        const path = await storeInspiration(file, file.name || 'reference.jpg', imageMime(file));
+        if (epoch !== quickReferenceEpoch || !thumb.isConnected) return;
         thumb.dataset.url = path;
         thumb.classList.remove('is-loading');
         setQuickUploadStatus('');
       } catch (e) {
+        if (epoch !== quickReferenceEpoch || !thumb.isConnected) return;
+        releaseThumbPreview(thumb);
         thumb.remove();
         setQuickUploadStatus('Your image could not upload. You can try again or send the enquiry without it.');
-      } finally {
-        quickUploadInProgress = false;
       }
     };
 
     if (quickThumbs) {
       quickThumbs.addEventListener('click', (event) => {
-        if (!event.target.closest('.enq__thumb-x')) return;
+        if (quickSubmitting || !event.target.closest('.enq__thumb-x')) return;
         const thumb = event.target.closest('.enq__thumb');
         if (thumb?.classList.contains('is-loading')) { setQuickUploadStatus('Please wait for your image to finish uploading.'); return; }
         removeQuickReference(thumb);
@@ -1245,10 +1226,24 @@ import { createClient } from '@supabase/supabase-js';
     }
     const uploadQuickReferenceFiles = async (files) => {
       const chosen = Array.from(files || []);
-      const remaining = MAX_QUICK_REFERENCE_PHOTOS - (quickThumbs?.children.length || 0);
-      if (!remaining) { setQuickUploadStatus('You can add up to three images.'); return; }
-      for (const file of chosen.slice(0, remaining)) await uploadQuickReference(file);
-      if (chosen.length > remaining) setQuickUploadStatus('Only the first three images can be added.');
+      if (!chosen.length || quickSubmitting) return;
+      if (quickUploading) { setQuickUploadStatus('Please wait for your image to finish uploading.'); return; }
+      const remaining = MAX_QUICK_REFERENCE_PHOTOS - quickThumbs.children.length;
+      const limitMessage = galleryReference
+        ? 'You can add up to two more images with this gallery reference.'
+        : 'You can add up to three images.';
+      if (!remaining) { setQuickUploadStatus(limitMessage); return; }
+      const epoch = quickReferenceEpoch;
+      quickUploading = true;
+      try {
+        for (const file of chosen.slice(0, remaining)) {
+          if (epoch !== quickReferenceEpoch) return;
+          await uploadQuickReference(file, epoch);
+        }
+        if (epoch === quickReferenceEpoch && chosen.length > remaining) setQuickUploadStatus(limitMessage);
+      } finally {
+        if (epoch === quickReferenceEpoch) quickUploading = false;
+      }
     };
     if (quickDrop && quickFileInput) {
       quickDrop.addEventListener('click', () => quickFileInput.click());
@@ -1272,12 +1267,23 @@ import { createClient } from '@supabase/supabase-js';
     };
 
     $('#enqQuickSubmit', overlay).addEventListener('click', async () => {
-      if (!validateQuick()) return;
-      if (quickUploadInProgress) { setQuickUploadStatus('Please wait for your image to finish uploading.'); return; }
+      if (quickSubmitting || !validateQuick()) return;
+      if (quickUploading) { setQuickUploadStatus('Please wait for your image to finish uploading.'); return; }
       const btn = $('#enqQuickSubmit', overlay);
       const txt = $('.enq__submit-txt', btn);
       const spin = $('.enq__spinner', btn);
+      quickSubmitting = true;
       btn.disabled = true; txt.style.opacity = '0'; spin.hidden = false;
+      setQuickUploadStatus('');
+      try {
+        await saveGalleryReference();
+      } catch {
+        quickSubmitting = false;
+        spin.hidden = true; txt.style.opacity = '1'; btn.disabled = false;
+        setQuickUploadStatus('The selected gallery photo could not be attached. Please try again.');
+        return;
+      }
+      const quickInspirationUrls = Array.from(quickThumbs.children, (thumb) => thumb.dataset.url).filter(Boolean);
       const product = quickProduct || val('quick_product') || 'Menu order';
       const notes = ['Product: ' + product, val('quick_notes')].filter(Boolean).join('\n');
       const payload = {
@@ -1296,6 +1302,7 @@ import { createClient } from '@supabase/supabase-js';
         spin.hidden = true;
         btn.innerHTML = '<svg class="enq__check" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12l5 5L20 6"/></svg>';
         submitted = true;
+        Array.from(quickThumbs.children).forEach(releaseThumbPreview);
         setTimeout(() => {
           stage.innerHTML = '<div class="enq__success"><h2 class="enq__title">You are in good hands, ' + esc(out.first_name) + '.</h2><p class="enq__sub">I have received your ' + esc(product.toLowerCase()) + ' enquiry. Expect a personal reply from me within two days.</p><span class="enq__success-line"></span><small class="enq__close-note">I look forward to talking soon.</small></div>';
           fill.style.width = '100%';
@@ -1306,7 +1313,7 @@ import { createClient } from '@supabase/supabase-js';
         let error = $('.enq__err', quickStep);
         if (!error) { error = document.createElement('p'); error.className = 'field__error enq__err'; btn.parentElement.appendChild(error); }
         error.textContent = 'Something went wrong on my side. Please try again, or email hello@hazelscakelounge.co.za.';
-      }
+      } finally { quickSubmitting = false; }
     });
 
     /* ---- triggers: every enquire / order button opens the overlay ---- */
@@ -1550,7 +1557,7 @@ import { createClient } from '@supabase/supabase-js';
         const title = fig.dataset.caption || '';
         const photo = { slug: fig.dataset.slug, title };
         close();
-        openOverlay(title, null, 'custom', photo);
+        openOverlay(title, null, lbEnquire.dataset.enquiryMode || 'quick', photo);
       });
 
       document.addEventListener('keydown', (e) => {
