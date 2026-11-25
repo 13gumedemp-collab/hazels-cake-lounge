@@ -911,9 +911,18 @@ import { createClient } from '@supabase/supabase-js';
       open = true;
       quickMode = mode === 'quick';
       quickProduct = product;
-      if (prefill && !submitted) {
-        Object.entries(prefill).forEach(([name, value]) => {
-          if (!value) return;
+      if (!submitted) {
+        // Every new enquiry needs a fresh date unless the customer deliberately
+        // started it from an account calendar day or a saved occasion.
+        const dateInput = quickMode ? quickDateEl : odEl;
+        dateInput.min = minDate();
+        dateInput.value = (quickMode ? prefill?.quick_date : prefill?.occasion_date) || '';
+        const dateField = dateInput.closest('.field');
+        dateField?.classList.remove('has-error');
+        dateField?.querySelector('.field__error')?.remove();
+
+        Object.entries(prefill || {}).forEach(([name, value]) => {
+          if (!value || name === 'occasion_date' || name === 'quick_date') return;
           const el = $('[name="' + name + '"]', overlay);
           if (!el) return;
           // A select only accepts a value it actually offers.
@@ -930,7 +939,6 @@ import { createClient } from '@supabase/supabase-js';
         if (quickMode) {
           quickProductEl.textContent = product;
           quickProductInput.value = product;
-          quickDateEl.min = minDate();
           showQuickStep();
         } else {
           quickStep.classList.remove('is-active');
@@ -1236,6 +1244,8 @@ import { createClient } from '@supabase/supabase-js';
     /* ---- triggers: every enquire / order button opens the overlay ---- */
     const touch = window.matchMedia('(hover: none)').matches;
     document.addEventListener('click', (e) => {
+      // Some controls open their own dated enquiry after resolving the selected day.
+      if (e.target.closest('[data-enquiry-handoff]')) return;
       let t = e.target.closest('a.btn[href*="/contact"], .card__enquire, #floatEnquire, [data-enquire]');
       if (!t) {
         // Fallback: any link or button clearly labelled as an enquiry opens the form.
