@@ -1933,6 +1933,12 @@ html.enq-open, body.enq-open { overflow: hidden; }
   border-radius: 4px; background: transparent; color: var(--cream); font: inherit; cursor: pointer; }
 .cakefinder__search button:hover { border-color: var(--gold); }
 .cakefinder__status { max-width: 34rem; margin: 0.45rem auto 0; color: var(--cream-soft); }
+@media (max-width: 640px) {
+  .cakefinder .cakefinder__types { flex-wrap: wrap; overflow: visible; justify-content: center; padding: 0; }
+  .cakefinder .cakefinder__types .workfilter__btn { padding-inline: 0.8rem; letter-spacing: 0.1em; }
+  .cakefinder__search input { flex-basis: 100%; box-sizing: border-box; }
+}
+
 .workgroup[hidden] { display: none; }
 .workgroup .workgallery { animation: workfade .5s ease both; }
 @keyframes workfade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
