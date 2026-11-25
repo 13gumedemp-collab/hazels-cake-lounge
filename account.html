@@ -255,21 +255,33 @@
 
       <div class="account-panel" data-account-panel="security">
         <div class="account-section-head"><div><span>Sign in</span><h2>Sign in and security</h2></div></div>
-        <p class="account-intro">What you use to get into your account. A new email address has to be confirmed with a code before it takes over, so you never get locked out.</p>
+        <p class="account-intro">Manage how you sign in. Keep using your current email until your new address is confirmed.</p>
 
         <div class="secblock">
           <h3 class="secblock__title">Email address</h3>
           <p class="secblock__hint" id="signInMethod"></p>
           <p class="secblock__hint" id="currentEmailAddress"></p>
           <form id="emailChangeForm" class="account-security__form" method="post">
-            <label class="field"><span>Email address</span><input type="email" name="new_email" autocomplete="email" required /></label>
-            <button class="btn" type="submit">Change email</button>
+            <label class="field"><span>New email address</span><input type="email" name="new_email" autocomplete="email" required /></label>
+            <button class="btn" type="submit">Send confirmation</button>
           </form>
 
-          <form id="emailOtpForm" class="account-security__form" method="post" hidden>
-            <label class="field"><span>Code sent to <strong id="emailChangeTarget"></strong></span><input type="text" name="token" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required class="account-code" placeholder="12345678" /></label>
-            <button class="btn" type="submit">Confirm new email</button>
-          </form>
+          <div id="emailChangePending" hidden>
+            <p class="secblock__hint" id="emailChangeInstructions"></p>
+            <form id="emailOtpForm" class="account-security__form" method="post">
+              <fieldset class="account-email__inboxes">
+                <legend>Which inbox received the code?</legend>
+                <label><input type="radio" name="address" value="new" checked /> <span id="emailChangeNew"></span></label>
+                <label><input type="radio" name="address" value="current" /> <span id="emailChangeCurrent"></span></label>
+              </fieldset>
+              <label class="field"><span>Confirmation code</span><input type="text" name="token" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required class="account-code" /></label>
+              <button class="btn" type="submit">Verify code</button>
+            </form>
+            <button class="btn btn--ghost" type="button" id="emailChangeRefresh">Check confirmation status</button>
+            <button class="btn btn--ghost" type="button" id="emailChangeStartAgain">Use a different address</button>
+            <p class="secblock__hint">If your email has a confirmation link, you can use it instead. If you cannot access an inbox or a code expires, <a href="/contact">contact Hazel</a> or start a new request.</p>
+          </div>
+          <p class="form__status" id="emailChangeStatus" role="status" aria-live="polite" aria-atomic="true"></p>
         </div>
 
         <div class="secblock">

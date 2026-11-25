@@ -35,7 +35,10 @@ const ORDER_FIELDS = 'id,circle_member_id,status,payment_status,total_amount_zar
 const REDIRECT = (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
   ? 'http://localhost:5173/account.html'
   : location.origin + '/account.html';
-let pendingEmail = '';
+let pendingEmail = ''; // sign-up only
+let pendingEmailChange = null;
+let emailChangeBusy = false;
+let emailChangeEditing = false;
 let googleNonce = '';
 let googleSignInBusy = false;
 // An email confirmation can arrive while this browser still has a previous
@@ -363,6 +366,9 @@ function clearRenderedAccount() {
   orders = [];
   sentLog = [];
   authEmail = '';
+  pendingEmailChange = null;
+  emailChangeEditing = false;
+  resetEmailChangeUI();
   dashboard.hidden = true;
   authBox.hidden = true;
   showChecking();
@@ -425,7 +431,7 @@ async function loadAccount(session, version) {
   step('fillProfile', fillProfile);
   step('renderAll', renderAll);
   step('setUpProvince', setUpProvince);
-  setUpSecurity(session.user).catch((e) => console.error('account: setUpSecurity failed', e));
+  setUpSecurity(session.user, version).catch((e) => console.error('account: setUpSecurity failed', e));
 
   // The tabs have no width until the dashboard is on screen.
   requestAnimationFrame(moveTabInk);
@@ -1306,8 +1312,6 @@ function fillProfile() {
   ['first_name','last_name','whatsapp_number','address_line_1','address_line_2','suburb','city','province','postal_code'].forEach((name) => { form.elements[name].value = customer[name] || ''; });
   const prefs = $('#accountPrefs');
   if (prefs) CONSENTS.forEach((name) => { prefs.elements[name].checked = !!customer[name]; });
-  const emailField = $('#emailChangeForm')?.elements.new_email;
-  if (emailField) emailField.value = customer.email || '';
   const prefsEmail = $('#prefsEmail');
   if (prefsEmail) prefsEmail.textContent = customer.email || 'your email address';
   void renderProfileImage();
@@ -1514,40 +1518,159 @@ async function saveDate(e) {
   await refreshData();
 }
 
+const normaliseEmail = (address) => String(address || '').trim().toLowerCase();
+const emailChangeStatus = (message) => { $('#emailChangeStatus').textContent = message; };
+const EMAIL_STATUS_UNAVAILABLE = 'I could not check your sign-in address. Please try again.';
+
+function resetEmailChangeUI() {
+  $('#emailChangeForm').hidden = false;
+  $('#emailChangeForm').reset();
+  $('#emailChangePending').hidden = true;
+  $('#emailOtpForm').reset();
+  emailChangeStatus('');
+}
+
+function renderEmailChangePending(change) {
+  $('#emailChangeForm').hidden = true;
+  $('#emailChangePending').hidden = false;
+  $('#emailChangeNew').textContent = 'New address: ' + change.next;
+  $('#emailChangeCurrent').textContent = 'Current address: ' + change.current;
+  $('#emailChangeInstructions').textContent = 'Look for a confirmation at ' + change.next
+    + '. If you also get a confirmation at ' + change.current + ', use it as well. '
+    + 'Your current address keeps working until all required confirmations are complete.';
+}
+
+function finishEmailChange(user) {
+  if (pendingEmailChange?.userId !== user?.id || normaliseEmail(user?.email) !== pendingEmailChange.next) return false;
+  pendingEmailChange = null;
+  emailChangeEditing = false;
+  authEmail = user.email;
+  $('#currentEmailAddress').textContent = 'Currently signed in with ' + authEmail + '.';
+  resetEmailChangeUI();
+  emailChangeStatus('Your sign-in email is updated. Use ' + authEmail + ' next time you sign in.');
+  return true;
+}
+
+async function readEmailChangeUser(expectedId = customer?.auth_user_id) {
+  if (!expectedId) throw new Error(EMAIL_STATUS_UNAVAILABLE);
+  const { data, error } = await supabase.auth.getUser();
+  const user = data?.user;
+  if (error || user?.id !== expectedId || customer?.auth_user_id !== expectedId || !normaliseEmail(user.email)) {
+    throw new Error(EMAIL_STATUS_UNAVAILABLE);
+  }
+  return user;
+}
+
 async function changeEmail(e) {
   e.preventDefault();
-  const next = String(new FormData(e.currentTarget).get('new_email') || '').trim();
-  if (!next || next.toLowerCase() === String(customer.email || '').toLowerCase()) {
-    securityStatus().textContent = 'That is already your email address.';
-    return;
+  if (emailChangeBusy) return;
+  const form = e.currentTarget;
+  const submit = $('button[type="submit"]', form);
+  const next = normaliseEmail(new FormData(form).get('new_email'));
+  if (!next) { emailChangeStatus('Enter the new email address.'); return; }
+  emailChangeBusy = true;
+  submit.disabled = true;
+  try {
+    const user = await readEmailChangeUser();
+    const current = normaliseEmail(user.email);
+    if (next === current) { emailChangeStatus('That is already your sign-in email.'); return; }
+    emailChangeStatus('Sending the confirmation...');
+    const result = await supabase.auth.updateUser({ email: next }, { emailRedirectTo: REDIRECT });
+    if (customer?.auth_user_id !== user.id) return;
+    if (result.error) {
+      const message = /rate limit|too many|after \d+ seconds/i.test(result.error.message)
+        ? 'Please wait a moment before requesting another confirmation.'
+        : /already|exists/i.test(result.error.message)
+          ? 'That address may already be in use. Check the spelling or try another one.'
+          : 'I could not send the confirmation. Check the address and try again.';
+      emailChangeStatus(message);
+      return;
+    }
+    pendingEmailChange = { current, next, userId: user.id };
+    emailChangeEditing = false;
+    renderEmailChangePending(pendingEmailChange);
+    emailChangeStatus('Change pending. Check your inbox and spam folder.');
+    try {
+      const canonical = await readEmailChangeUser(user.id);
+      finishEmailChange(canonical);
+    } catch {
+      // A successful request is pending until the server can confirm the address.
+    }
+  } catch {
+    emailChangeStatus(EMAIL_STATUS_UNAVAILABLE);
+  } finally {
+    submit.disabled = false;
+    emailChangeBusy = false;
   }
-  securityStatus().textContent = 'Sending a code to your new address...';
-  const { error } = await supabase.auth.updateUser({ email: next }, { emailRedirectTo: REDIRECT });
-  if (error) { securityStatus().textContent = friendly(error); return; }
-  pendingEmail = next;
-  $('#emailChangeTarget').textContent = next;
-  $('#emailOtpForm').hidden = false;
-  securityStatus().textContent = 'Check the new address for your code. Your old email keeps working until you confirm.';
 }
 
 async function confirmEmailChange(e) {
   e.preventDefault();
-  const token = String(new FormData(e.currentTarget).get('token') || '').replace(/\s/g, '');
-  securityStatus().textContent = 'Checking your code...';
-  const { error } = await supabase.auth.verifyOtp({ email: pendingEmail, token, type: 'email_change' });
-  if (error) { securityStatus().textContent = 'That code is not right, or it has expired. Try changing your email again.'; return; }
-  $('#emailOtpForm').hidden = true;
-  e.currentTarget.reset();
-  securityStatus().textContent = 'Your email address is updated. Use it next time you sign in.';
-  const { data } = await supabase.auth.getSession();
-  if (data.session) beginAccountLoad(data.session);
+  if (emailChangeBusy || !pendingEmailChange) return;
+  const change = pendingEmailChange;
+  const form = e.currentTarget;
+  const data = new FormData(form);
+  const token = String(data.get('token') || '').replace(/\s/g, '');
+  if (!/^\d{6,10}$/.test(token)) { emailChangeStatus('Enter the numeric code shown in your email.'); return; }
+  const submit = $('button[type="submit"]', form);
+  const side = data.get('address') === 'current' ? 'current' : 'next';
+  emailChangeBusy = true;
+  submit.disabled = true;
+  try {
+    const before = await readEmailChangeUser(change.userId);
+    if (finishEmailChange(before)) return;
+    if (normaliseEmail(before.email) !== change.current || (before.new_email && normaliseEmail(before.new_email) !== change.next)) {
+      emailChangeStatus('This request is no longer current. Start again with the address you want to use.');
+      return;
+    }
+    emailChangeStatus('Checking your code...');
+    const result = await supabase.auth.verifyOtp({ email: change[side], token, type: 'email_change' });
+    if (customer?.auth_user_id !== change.userId) return;
+    if (result.error) { emailChangeStatus('That code is incorrect or has expired. Check which inbox it came from, or start a new request.'); return; }
+    form.elements.token.value = '';
+    const canonical = await readEmailChangeUser(change.userId);
+    if (finishEmailChange(canonical)) return;
+    form.elements.address.value = side === 'next' ? 'current' : 'new';
+    emailChangeStatus('That code was accepted. The change is still pending. Confirm the other address; your current sign-in email still works.');
+  } catch {
+    emailChangeStatus('I could not confirm whether the change is complete. Use “Check confirmation status” before requesting another code.');
+  } finally {
+    submit.disabled = false;
+    emailChangeBusy = false;
+  }
+}
+
+async function refreshEmailChange() {
+  if (emailChangeBusy) return;
+  const change = pendingEmailChange;
+  if (!change) return;
+  emailChangeBusy = true;
+  const button = $('#emailChangeRefresh');
+  button.disabled = true;
+  try {
+    const user = await readEmailChangeUser(change.userId);
+    if (!finishEmailChange(user)) emailChangeStatus('Your sign-in email has not changed. Check both inboxes for any remaining confirmation.');
+  } catch { emailChangeStatus(EMAIL_STATUS_UNAVAILABLE); }
+  finally { button.disabled = false; emailChangeBusy = false; }
+}
+
+function restartEmailChange() {
+  if (emailChangeBusy || !pendingEmailChange) return;
+  emailChangeEditing = true;
+  $('#emailChangePending').hidden = true;
+  const form = $('#emailChangeForm');
+  form.hidden = false;
+  form.elements.new_email.value = pendingEmailChange.next;
+  $('#emailOtpForm').reset();
+  emailChangeStatus('This does not cancel the earlier request. Enter the right address and send a new confirmation.');
+  form.elements.new_email.focus();
 }
 
 // The address Supabase actually authenticates against. Not read from the
 // customers row, which a completed email change does not currently write back.
 let authEmail = '';
 
-async function setUpSecurity(user) {
+async function setUpSecurity(user, version) {
   // getSession reads local storage and does not always carry identities. Without
   // them a Google-only customer would be asked for a password they have never
   // set, so it is worth the round trip to ask the server.
@@ -1555,7 +1678,14 @@ async function setUpSecurity(user) {
     const { data } = await supabase.auth.getUser();
     user = data?.user || user;
   }
-  authEmail = user?.email || authEmail;
+  if (version !== authLoadVersion || !user || customer?.auth_user_id !== user.id) return;
+  authEmail = user.email || authEmail;
+  const next = normaliseEmail(user.new_email);
+  const current = normaliseEmail(user.email);
+  if (!emailChangeBusy && !emailChangeEditing && next && next !== current) {
+    pendingEmailChange = { current, next, userId: user.id };
+    renderEmailChangePending(pendingEmailChange);
+  }
   renderSessionInfo(user);
   const providers = (user?.identities || []).map((i) => i.provider);
   const social = providers.filter((p) => p !== 'email');
@@ -1862,6 +1992,8 @@ $('#deleteAccountCancel').addEventListener('click', cancelDelete);
 $('#deleteAccountForm').addEventListener('submit', deleteAccount);
 $('#emailChangeForm').addEventListener('submit', changeEmail);
 $('#emailOtpForm').addEventListener('submit', confirmEmailChange);
+$('#emailChangeRefresh').addEventListener('click', refreshEmailChange);
+$('#emailChangeStartAgain').addEventListener('click', restartEmailChange);
 $('#passwordResetLink').addEventListener('click', requestPasswordReset);
 // Bound to the container, so it survives every re-render of the grid.
 $('#accountCalendar').addEventListener('click', (e) => {
