@@ -737,6 +737,7 @@ import { createClient } from '@supabase/supabase-js';
                 <input type="file" id="enqFile" accept="image/*" multiple hidden />
                 <div class="enq__drop-empty"><p><span class="upload-copy--desktop">Drag images here, or click to browse</span><span class="upload-copy--mobile">Tap to choose pictures</span></p><small>Up to six pictures, 20 MB each.</small></div>
               </div>
+              <small class="enq__note" id="enqGalleryReferenceNote" hidden></small>
               <div class="enq__thumbs" id="enqThumbs"></div>
               <div class="enq__drop-status" hidden></div>
             </div>
@@ -906,12 +907,13 @@ import { createClient } from '@supabase/supabase-js';
     // prefill lets another screen open the enquiry already knowing the occasion.
     // The account calendar uses it for "Order a cake for this", so a date the
     // customer saved months ago does not have to be typed out again.
-    function openOverlay(product, prefill, mode = 'custom') {
+    function openOverlay(product, prefill, mode = 'custom', galleryPhoto = null) {
       if (open) return;
       open = true;
       quickMode = mode === 'quick';
       quickProduct = product;
       if (!submitted) {
+        setGalleryReference(quickMode ? null : galleryPhoto);
         // Every new enquiry needs a fresh date unless the customer deliberately
         // started it from an account calendar day or a saved occasion.
         const dateInput = quickMode ? quickDateEl : odEl;
@@ -954,7 +956,7 @@ import { createClient } from '@supabase/supabase-js';
     }
     // Closing mid-form offers a personal call back instead of just leaving.
     function attemptClose() {
-      if (!open) return;
+      if (!open || customSubmitting) return;
       if (started()) { exitPanel.hidden = false; const n = $('#enqCallNum', overlay); if (n) setTimeout(() => n.focus(), 60); }
       else hardClose();
     }
@@ -997,40 +999,89 @@ import { createClient } from '@supabase/supabase-js';
     const fileInput = $('#enqFile', overlay);
     const dropStatus = $('.enq__drop-status', overlay);
     const thumbs = $('#enqThumbs', overlay);
-    const inspirationUrls = [];
+    const galleryReferenceNote = $('#enqGalleryReferenceNote', overlay);
+    let galleryReference = null;
+    let customSubmitting = false;
+    let lastReferenceMode = null;
     const setStatus = (msg) => { if (!dropStatus) return; if (msg) { dropStatus.hidden = false; dropStatus.textContent = msg; } else { dropStatus.hidden = true; dropStatus.textContent = ''; } };
     const looksImage = (file) => Boolean(imageMime(file));
+    const storeInspiration = async (file, filename, mime) => {
+      const safeName = filename.replace(/[^\w.]+/g, '_');
+      const path = 'enq-' + Math.random().toString(36).slice(2) + '-' + safeName;
+      // Existing signed-down bucket and API; no x-upsert needed for random paths.
+      const res = await fetch(SB_URL + '/storage/v1/object/inspiration-photos/' + encodeURIComponent(path), {
+        method: 'POST',
+        headers: { apikey: SB_ANON, Authorization: 'Bearer ' + SB_ANON, 'Content-Type': mime },
+        body: file,
+      });
+      if (!res.ok) throw new Error('inspiration upload failed');
+      return path;
+    };
+    const releaseThumbPreview = (thumb) => {
+      if (thumb.dataset.preview) URL.revokeObjectURL(thumb.dataset.preview);
+    };
+
+    function setGalleryReference(photo) {
+      // Only the gallery lightbox passes this internal slug, never a URL or
+      // a field supplied by the visitor. Only fixed, same-origin JPGs are read.
+      const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(photo?.slug || '') ? photo.slug : '';
+      const nextMode = quickMode ? 'quick' : slug ? 'gallery:' + slug : 'custom';
+      if (lastReferenceMode !== nextMode) {
+        Array.from(thumbs.children).forEach(releaseThumbPreview);
+        thumbs.replaceChildren();
+        galleryReference = null;
+        setStatus('');
+      }
+      lastReferenceMode = nextMode;
+      galleryReferenceNote.hidden = !slug;
+      galleryReferenceNote.textContent = !slug ? '' : 'First reference: ' + (photo.title || 'selected gallery photo') + '. You can add up to five more pictures.';
+      if (!slug || galleryReference) return;
+      const url = '/images/gallery/' + slug + '-1080.jpg';
+      const thumb = document.createElement('div');
+      thumb.className = 'enq__thumb';
+      const img = document.createElement('img');
+      img.alt = photo.title ? 'Selected gallery reference: ' + photo.title : 'Selected gallery reference';
+      img.src = url;
+      thumb.appendChild(img);
+      thumbs.prepend(thumb);
+      galleryReference = { slug, url, thumb };
+    }
+
+    async function saveGalleryReference() {
+      const ref = galleryReference;
+      if (!ref || ref.thumb.dataset.url) return;
+      const res = await fetch(ref.url, { mode: 'same-origin', redirect: 'error' });
+      if (!res.ok || !/^image\/jpeg(?:;|$)/i.test(res.headers.get('content-type') || '')) throw new Error('gallery photo did not load');
+      const image = await res.blob();
+      if (!image.size || image.size > MAX_INSPIRATION_IMAGE_BYTES) throw new Error('invalid gallery photo size');
+      ref.thumb.dataset.url = await storeInspiration(image, ref.slug + '-1080.jpg', 'image/jpeg');
+    }
+
     async function uploadOne(file) {
-      if (!file) return;
-      // Accept any image the device offers, including iPhone HEIC (empty MIME).
+      if (!file || customSubmitting) return;
       if (!looksImage(file)) { setStatus('One of those was not an image, so I skipped it.'); return; }
       if (file.size > MAX_INSPIRATION_IMAGE_BYTES) { setStatus(file.name + ' is over 20 MB, try a smaller one.'); return; }
-      if (thumbs.children.length >= MAX_INSPIRATION_PHOTOS) { setStatus('You can add up to six pictures.'); return; }
-      // Build a thumbnail with an uploading state straight away.
+      if (thumbs.children.length >= MAX_INSPIRATION_PHOTOS) {
+        setStatus(galleryReference ? 'You can add up to five more pictures with this gallery reference.' : 'You can add up to six pictures.');
+        return;
+      }
       const thumb = document.createElement('div');
       thumb.className = 'enq__thumb is-loading';
       const img = document.createElement('img'); img.alt = 'Your inspiration';
-      try { img.src = URL.createObjectURL(file); } catch (e) {}
-      const x = document.createElement('button'); x.type = 'button'; x.className = 'enq__thumb-x'; x.setAttribute('aria-label', 'Remove'); x.textContent = '×';
+      try { thumb.dataset.preview = URL.createObjectURL(file); img.src = thumb.dataset.preview; } catch (e) {}
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'enq__thumb-x'; x.setAttribute('aria-label', 'Remove reference image'); x.textContent = '×';
       const spin = document.createElement('span'); spin.className = 'enq__thumb-spin';
-      thumb.appendChild(img); thumb.appendChild(spin); thumb.appendChild(x);
+      thumb.append(img, spin, x);
       thumbs.appendChild(thumb);
       setStatus('');
-      const safeName = (file.name || 'photo.jpg').replace(/[^\w.]+/g, '_');
-      const path = 'enq-' + Math.random().toString(36).slice(2) + '-' + safeName;
       try {
-        // No x-upsert header: it triggers a CORS preflight that storage rejects.
-        // Paths are random, so upsert is never needed anyway.
-        const res = await fetch(SB_URL + '/storage/v1/object/inspiration-photos/' + encodeURIComponent(path), {
-          method: 'POST',
-          headers: { apikey: SB_ANON, Authorization: 'Bearer ' + SB_ANON, 'Content-Type': imageMime(file) },
-          body: file,
-        });
-        if (!res.ok) throw new Error(await res.text());
-        inspirationUrls.push(path);
+        const path = await storeInspiration(file, file.name || 'photo.jpg', imageMime(file));
+        if (!thumb.isConnected) return;
         thumb.dataset.url = path;
         thumb.classList.remove('is-loading');
       } catch (e) {
+        if (!thumb.isConnected) return;
+        releaseThumbPreview(thumb);
         thumb.remove();
         setStatus('Could not upload one of those, but you can still send your enquiry.');
       }
@@ -1041,11 +1092,11 @@ import { createClient } from '@supabase/supabase-js';
     }
     if (thumbs) {
       thumbs.addEventListener('click', (e) => {
-        const x = e.target.closest('.enq__thumb-x'); if (!x) return;
+        const x = e.target.closest('.enq__thumb-x'); if (!x || customSubmitting) return;
         const thumb = x.closest('.enq__thumb');
-        const u = thumb.dataset.url; const i = inspirationUrls.indexOf(u);
-        if (i > -1) inspirationUrls.splice(i, 1);
+        releaseThumbPreview(thumb);
         thumb.remove();
+        setStatus('');
       });
     }
     if (drop) {
@@ -1058,11 +1109,29 @@ import { createClient } from '@supabase/supabase-js';
 
     /* ---- submit ---- */
     $('#enqSubmit', overlay).addEventListener('click', async () => {
+      if (customSubmitting) return;
       if (!validate(0)) { showStep(0, -1); return; }
       const btn = $('#enqSubmit', overlay);
+      let err = $('.enq__err', steps[3]);
+      if (!err) { err = document.createElement('p'); err.className = 'field__error enq__err'; btn.parentElement.appendChild(err); }
+      err.textContent = '';
+      if (thumbs.querySelector('.is-loading')) {
+        err.textContent = 'Please wait for your pictures to finish uploading.';
+        return;
+      }
       const txt = $('.enq__submit-txt', overlay);
       const spin = $('.enq__spinner', overlay);
+      customSubmitting = true;
       btn.disabled = true; txt.style.opacity = '0'; spin.hidden = false;
+      try {
+        await saveGalleryReference();
+      } catch {
+        customSubmitting = false;
+        spin.hidden = true; txt.style.opacity = '1'; btn.disabled = false;
+        err.textContent = 'The selected gallery photo could not be attached. Please try again.';
+        return;
+      }
+      const inspirationUrls = Array.from(thumbs.children, (thumb) => thumb.dataset.url).filter(Boolean);
       const notes = [val('flavours'), val('colours_and_themes')].filter(Boolean).join('\n');
       const payload = {
         full_name: val('full_name'), email: val('email').toLowerCase(), whatsapp_number: val('whatsapp_number'),
@@ -1084,6 +1153,7 @@ import { createClient } from '@supabase/supabase-js';
         spin.hidden = true;
         btn.innerHTML = '<svg class="enq__check" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12l5 5L20 6"/></svg>';
         submitted = true;
+        Array.from(thumbs.children).forEach(releaseThumbPreview);
         const raw = out.celebration_label || ((out.person_name || 'your') + "'s " + (out.occasion_type || 'celebration'));
         const cap = raw.charAt(0).toUpperCase() + raw.slice(1);
         const bookLine = out.occasion_book_opted_in ? ' ' + esc(cap) + ' is now in my Occasion Book. Next year I will come to you first.' : '';
@@ -1094,10 +1164,8 @@ import { createClient } from '@supabase/supabase-js';
         setTimeout(hardClose, 8000);
       } catch (e) {
         spin.hidden = true; txt.style.opacity = '1'; btn.disabled = false;
-        let s = $('.enq__err', overlay);
-        if (!s) { s = document.createElement('p'); s.className = 'field__error enq__err'; btn.parentElement.appendChild(s); }
-        s.textContent = 'Something went wrong on my side. Please try again, or email hello@hazelscakelounge.co.za.';
-      }
+        err.textContent = 'Something went wrong on my side. Please try again, or email hello@hazelscakelounge.co.za.';
+      } finally { customSubmitting = false; }
     });
 
     /* ---- quick menu enquiry ---- */
@@ -1245,7 +1313,7 @@ import { createClient } from '@supabase/supabase-js';
     const touch = window.matchMedia('(hover: none)').matches;
     document.addEventListener('click', (e) => {
       // Some controls open their own dated enquiry after resolving the selected day.
-      if (e.target.closest('[data-enquiry-handoff]')) return;
+      if (e.target.closest('[data-enquiry-handoff], #lightboxEnquire')) return;
       let t = e.target.closest('a.btn[href*="/contact"], .card__enquire, #floatEnquire, [data-enquire]');
       if (!t) {
         // Fallback: any link or button clearly labelled as an enquiry opens the form.
@@ -1476,7 +1544,14 @@ import { createClient } from '@supabase/supabase-js';
         if (e.target === lightbox || e.target === $('.lightbox__stage', lightbox)) close();
       });
       // The enquiry overlay is itself a modal, so hand over rather than stack.
-      lbEnquire.addEventListener('click', close);
+      lbEnquire.addEventListener('click', () => {
+        const fig = shown[at];
+        if (!fig) return;
+        const title = fig.dataset.caption || '';
+        const photo = { slug: fig.dataset.slug, title };
+        close();
+        openOverlay(title, null, 'custom', photo);
+      });
 
       document.addEventListener('keydown', (e) => {
         if (!lightbox.classList.contains('is-ready')) return;
