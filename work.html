@@ -67,25 +67,41 @@
       <p class="page-hero__lede reveal-up">A little gallery of recent bakes. Every one was made to order, in the flavour and finish the customer dreamed up. Tap any photo to see it close up, and start your own from there.</p>
     </section>
 
-    <div class="workfilter reveal-up" id="workFilter" role="tablist" aria-label="Filter my work by type">
+    <div class="workfilter reveal-up" id="workFilter" role="group" aria-label="Filter my work by type">
       <!-- GALLERYFILTER:START -->
-      <button class="workfilter__btn is-active" data-cat="all" data-cursor="link">Everything</button>
-      <button class="workfilter__btn" data-cat="cakes" data-cursor="link">Cakes</button>
-      <button class="workfilter__btn" data-cat="cupcakes" data-cursor="link">Cupcakes</button>
-      <button class="workfilter__btn" data-cat="scones" data-cursor="link">Scones</button>
-      <button class="workfilter__btn" data-cat="biscuits" data-cursor="link">Biscuits &amp; bars</button>
+      <button class="workfilter__btn is-active" data-cat="all" type="button" aria-pressed="true" data-cursor="link">Everything</button>
+      <button class="workfilter__btn" data-cat="cakes" type="button" aria-pressed="false" data-cursor="link">Cakes</button>
+      <button class="workfilter__btn" data-cat="cupcakes" type="button" aria-pressed="false" data-cursor="link">Cupcakes</button>
+      <button class="workfilter__btn" data-cat="scones" type="button" aria-pressed="false" data-cursor="link">Scones</button>
+      <button class="workfilter__btn" data-cat="biscuits" type="button" aria-pressed="false" data-cursor="link">Biscuits &amp; bars</button>
       <!-- GALLERYFILTER:END -->
+    </div>
+
+    <div class="cakefinder" id="cakeFinder" hidden>
+      <div class="workfilter cakefinder__types" role="group" aria-label="Types of cake">
+        <button class="workfilter__btn is-active" type="button" data-cake-type="all" aria-pressed="true">All Cakes</button>
+        <button class="workfilter__btn" type="button" data-cake-type="celebration" aria-pressed="false">Celebration</button>
+        <button class="workfilter__btn" type="button" data-cake-type="birthday" aria-pressed="false">Birthday</button>
+        <button class="workfilter__btn" type="button" data-cake-type="kids" aria-pressed="false">Kids’</button>
+        <button class="workfilter__btn" type="button" data-cake-type="milestone" aria-pressed="false">Milestone</button>
+      </div>
+      <label for="cakeSearch">Search cakes</label>
+      <div class="cakefinder__search">
+        <input id="cakeSearch" type="search" placeholder="Try chocolate, vanilla or Bluey" />
+        <button id="cakeSearchReset" type="button">Clear filters</button>
+      </div>
+      <p id="cakeSearchStatus" class="cakefinder__status" role="status" aria-atomic="true"></p>
     </div>
 
     <!-- GALLERY:START -->
     <div class="workgroup" data-cat="cakes">
     <div class="workcat reveal-up">
-      <h2 class="workcat__title">Celebration &amp; custom cakes</h2>
+      <h2 class="workcat__title">Cakes</h2>
       <p class="workcat__sub">Birthdays, anniversaries, weddings and the cakes dreamed up from scratch. Each one made to order, in the flavour and finish you choose.</p>
       <span class="workcat__rule"></span>
     </div>
     <section class="workgallery">
-      <figure class="work-item reveal-card" data-slug="caramel-chocolate-cake" data-max="1160"
+      <figure class="work-item reveal-card" data-slug="caramel-chocolate-cake" data-max="1160" data-cake-types="celebration"
               data-caption="Caramel chocolate cake" data-kicker="Celebration cakes" data-alt="A chocolate celebration cake under a caramel lattice, finished with buttercream swirls and praline">
         <picture>
           <source type="image/avif" srcset="/images/gallery/caramel-chocolate-cake-480.avif 480w, /images/gallery/caramel-chocolate-cake-720.avif 720w, /images/gallery/caramel-chocolate-cake-1080.avif 1080w, /images/gallery/caramel-chocolate-cake-1160.avif 1160w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -97,7 +113,7 @@
                 aria-label="View Caramel chocolate cake larger"></button>
         <figcaption><span>Caramel chocolate cake</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="floral-gold-birthday-cake" data-max="1254"
+      <figure class="work-item reveal-card" data-slug="floral-gold-birthday-cake" data-max="1254" data-cake-types="birthday"
               data-caption="Ivory and gold birthday cake" data-kicker="Birthday cakes" data-alt="An ivory buttercream birthday cake trailed with gold beads and dressed with deep pink roses">
         <picture>
           <source type="image/avif" srcset="/images/gallery/floral-gold-birthday-cake-480.avif 480w, /images/gallery/floral-gold-birthday-cake-720.avif 720w, /images/gallery/floral-gold-birthday-cake-1080.avif 1080w, /images/gallery/floral-gold-birthday-cake-1254.avif 1254w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -109,7 +125,7 @@
                 aria-label="View Ivory and gold birthday cake larger"></button>
         <figcaption><span>Ivory and gold birthday cake</span><em>Birthday cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="red-velvet-botanical-cake" data-max="1122"
+      <figure class="work-item reveal-card" data-slug="red-velvet-botanical-cake" data-max="1122" data-cake-types="celebration"
               data-caption="Red velvet with botanicals" data-kicker="Celebration cakes" data-alt="A red velvet cake crumbed in red velvet, topped with gold and pearl baubles and a butterfly">
         <picture>
           <source type="image/avif" srcset="/images/gallery/red-velvet-botanical-cake-480.avif 480w, /images/gallery/red-velvet-botanical-cake-720.avif 720w, /images/gallery/red-velvet-botanical-cake-1080.avif 1080w, /images/gallery/red-velvet-botanical-cake-1122.avif 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -121,7 +137,7 @@
                 aria-label="View Red velvet with botanicals larger"></button>
         <figcaption><span>Red velvet with botanicals</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="pink-ring-cake" data-max="1160"
+      <figure class="work-item reveal-card" data-slug="pink-ring-cake" data-max="1160" data-cake-types="celebration"
               data-caption="Pink ring cake" data-kicker="Celebration cakes" data-alt="A pink ring cake piped with rosettes and scattered with sprinkles and gold leaf">
         <picture>
           <source type="image/avif" srcset="/images/gallery/pink-ring-cake-480.avif 480w, /images/gallery/pink-ring-cake-720.avif 720w, /images/gallery/pink-ring-cake-1080.avif 1080w, /images/gallery/pink-ring-cake-1160.avif 1160w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -133,7 +149,7 @@
                 aria-label="View Pink ring cake larger"></button>
         <figcaption><span>Pink ring cake</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="chocolate-oreo-drip-cake" data-max="1254"
+      <figure class="work-item reveal-card" data-slug="chocolate-oreo-drip-cake" data-max="1254" data-cake-types="celebration"
               data-caption="Chocolate Oreo drip" data-kicker="Celebration cakes" data-alt="A chocolate drip cake covered in chocolate shavings and topped with Oreo biscuits">
         <picture>
           <source type="image/avif" srcset="/images/gallery/chocolate-oreo-drip-cake-480.avif 480w, /images/gallery/chocolate-oreo-drip-cake-720.avif 720w, /images/gallery/chocolate-oreo-drip-cake-1080.avif 1080w, /images/gallery/chocolate-oreo-drip-cake-1254.avif 1254w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -145,7 +161,7 @@
                 aria-label="View Chocolate Oreo drip larger"></button>
         <figcaption><span>Chocolate Oreo drip</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="pastel-butterfly-flower-cake" data-max="1254"
+      <figure class="work-item reveal-card" data-slug="pastel-butterfly-flower-cake" data-max="1254" data-cake-types="celebration"
               data-caption="Pastel butterflies and flowers" data-kicker="Celebration cakes" data-alt="A pastel square cake piped with green leaves and topped with a white sugar rose and butterflies">
         <picture>
           <source type="image/avif" srcset="/images/gallery/pastel-butterfly-flower-cake-480.avif 480w, /images/gallery/pastel-butterfly-flower-cake-720.avif 720w, /images/gallery/pastel-butterfly-flower-cake-1080.avif 1080w, /images/gallery/pastel-butterfly-flower-cake-1254.avif 1254w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -157,8 +173,8 @@
                 aria-label="View Pastel butterflies and flowers larger"></button>
         <figcaption><span>Pastel butterflies and flowers</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="kpop-demon-hunters-cake" data-max="1122"
-              data-caption="K-pop Demon Hunters" data-kicker="Custom cakes" data-alt="A purple and blue themed birthday cake with K-pop Demon Hunters character toppers">
+      <figure class="work-item reveal-card" data-slug="kpop-demon-hunters-cake" data-max="1122" data-cake-types="celebration birthday"
+              data-caption="K-pop Demon Hunters" data-kicker="Celebration cakes" data-alt="A purple and blue themed birthday cake with K-pop Demon Hunters character toppers">
         <picture>
           <source type="image/avif" srcset="/images/gallery/kpop-demon-hunters-cake-480.avif 480w, /images/gallery/kpop-demon-hunters-cake-720.avif 720w, /images/gallery/kpop-demon-hunters-cake-1080.avif 1080w, /images/gallery/kpop-demon-hunters-cake-1122.avif 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
           <source type="image/webp" srcset="/images/gallery/kpop-demon-hunters-cake-480.webp 480w, /images/gallery/kpop-demon-hunters-cake-720.webp 720w, /images/gallery/kpop-demon-hunters-cake-1080.webp 1080w, /images/gallery/kpop-demon-hunters-cake-1122.webp 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -167,9 +183,9 @@
         </picture>
         <button class="work-item__open" type="button" data-work-open="6"
                 aria-label="View K-pop Demon Hunters larger"></button>
-        <figcaption><span>K-pop Demon Hunters</span><em>Custom cakes</em></figcaption>
+        <figcaption><span>K-pop Demon Hunters</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="heart-red-velvet-cake" data-max="1122"
+      <figure class="work-item reveal-card" data-slug="heart-red-velvet-cake" data-max="1122" data-cake-types="celebration"
               data-caption="Red velvet heart" data-kicker="Celebration cakes" data-alt="A heart shaped red velvet cake crumbed in red velvet with cream cheese piping and gold beads">
         <picture>
           <source type="image/avif" srcset="/images/gallery/heart-red-velvet-cake-480.avif 480w, /images/gallery/heart-red-velvet-cake-720.avif 720w, /images/gallery/heart-red-velvet-cake-1080.avif 1080w, /images/gallery/heart-red-velvet-cake-1122.avif 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -181,19 +197,19 @@
                 aria-label="View Red velvet heart larger"></button>
         <figcaption><span>Red velvet heart</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="princess-crown-cake" data-max="1254"
-              data-caption="Princess crown cake" data-kicker="Children's cakes" data-alt="A pink and purple cake topped with a jewelled crown, a ribbon bow and a name in letters">
+      <figure class="work-item reveal-card" data-slug="princess-crown-cake" data-max="1254" data-cake-types="kids"
+              data-caption="Princess crown cake" data-kicker="Kids’ cakes" data-alt="A pink and purple cake topped with a jewelled crown, a ribbon bow and a name in letters">
         <picture>
           <source type="image/avif" srcset="/images/gallery/princess-crown-cake-480.avif 480w, /images/gallery/princess-crown-cake-720.avif 720w, /images/gallery/princess-crown-cake-1080.avif 1080w, /images/gallery/princess-crown-cake-1254.avif 1254w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
           <source type="image/webp" srcset="/images/gallery/princess-crown-cake-480.webp 480w, /images/gallery/princess-crown-cake-720.webp 720w, /images/gallery/princess-crown-cake-1080.webp 1080w, /images/gallery/princess-crown-cake-1254.webp 1254w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
           <img src="/images/gallery/princess-crown-cake-720.jpg" width="1254" height="1254"
                alt="A pink and purple cake topped with a jewelled crown, a ribbon bow and a name in letters" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="9"
+        <button class="work-item__open" type="button" data-work-open="8"
                 aria-label="View Princess crown cake larger"></button>
-        <figcaption><span>Princess crown cake</span><em>Children's cakes</em></figcaption>
+        <figcaption><span>Princess crown cake</span><em>Kids’ cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="purple-pink-flower-cake" data-max="1122"
+      <figure class="work-item reveal-card" data-slug="purple-pink-flower-cake" data-max="1122" data-cake-types="celebration"
               data-caption="Purple and pink florals" data-kicker="Celebration cakes" data-alt="A cake piped all over with purple and pink buttercream daisies">
         <picture>
           <source type="image/avif" srcset="/images/gallery/purple-pink-flower-cake-480.avif 480w, /images/gallery/purple-pink-flower-cake-720.avif 720w, /images/gallery/purple-pink-flower-cake-1080.avif 1080w, /images/gallery/purple-pink-flower-cake-1122.avif 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -201,11 +217,11 @@
           <img src="/images/gallery/purple-pink-flower-cake-720.jpg" width="1122" height="1402"
                alt="A cake piped all over with purple and pink buttercream daisies" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="10"
+        <button class="work-item__open" type="button" data-work-open="9"
                 aria-label="View Purple and pink florals larger"></button>
         <figcaption><span>Purple and pink florals</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="black-bow-birthday-cake" data-max="1254"
+      <figure class="work-item reveal-card" data-slug="black-bow-birthday-cake" data-max="1254" data-cake-types="birthday"
               data-caption="Black bow birthday cake" data-kicker="Birthday cakes" data-alt="An ivory birthday cake piped with Happy Birthday and tied with a black satin bow">
         <picture>
           <source type="image/avif" srcset="/images/gallery/black-bow-birthday-cake-480.avif 480w, /images/gallery/black-bow-birthday-cake-720.avif 720w, /images/gallery/black-bow-birthday-cake-1080.avif 1080w, /images/gallery/black-bow-birthday-cake-1254.avif 1254w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -213,11 +229,11 @@
           <img src="/images/gallery/black-bow-birthday-cake-720.jpg" width="1254" height="1254"
                alt="An ivory birthday cake piped with Happy Birthday and tied with a black satin bow" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="11"
+        <button class="work-item__open" type="button" data-work-open="10"
                 aria-label="View Black bow birthday cake larger"></button>
         <figcaption><span>Black bow birthday cake</span><em>Birthday cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="chocolate-cherry-cake" data-max="1214"
+      <figure class="work-item reveal-card" data-slug="chocolate-cherry-cake" data-max="1214" data-cake-types="celebration"
               data-caption="Chocolate cherry cake" data-kicker="Celebration cakes" data-alt="A chocolate cake with piped cream rosettes and glace cherries around the top">
         <picture>
           <source type="image/avif" srcset="/images/gallery/chocolate-cherry-cake-480.avif 480w, /images/gallery/chocolate-cherry-cake-720.avif 720w, /images/gallery/chocolate-cherry-cake-1080.avif 1080w, /images/gallery/chocolate-cherry-cake-1214.avif 1214w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -225,11 +241,11 @@
           <img src="/images/gallery/chocolate-cherry-cake-720.jpg" width="1214" height="1295"
                alt="A chocolate cake with piped cream rosettes and glace cherries around the top" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="12"
+        <button class="work-item__open" type="button" data-work-open="11"
                 aria-label="View Chocolate cherry cake larger"></button>
         <figcaption><span>Chocolate cherry cake</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="pink-bow-cake" data-max="1254"
+      <figure class="work-item reveal-card" data-slug="pink-bow-cake" data-max="1254" data-cake-types="celebration"
               data-caption="Pink bow cake" data-kicker="Celebration cakes" data-alt="A tall pink cake wrapped in a fondant ribbon and finished with a large pink bow">
         <picture>
           <source type="image/avif" srcset="/images/gallery/pink-bow-cake-480.avif 480w, /images/gallery/pink-bow-cake-720.avif 720w, /images/gallery/pink-bow-cake-1080.avif 1080w, /images/gallery/pink-bow-cake-1254.avif 1254w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -237,23 +253,23 @@
           <img src="/images/gallery/pink-bow-cake-720.jpg" width="1254" height="1254"
                alt="A tall pink cake wrapped in a fondant ribbon and finished with a large pink bow" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="13"
+        <button class="work-item__open" type="button" data-work-open="12"
                 aria-label="View Pink bow cake larger"></button>
         <figcaption><span>Pink bow cake</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="bluey-nadia-cake" data-max="1122"
-              data-caption="Bluey birthday cake" data-kicker="Children's cakes" data-alt="A pink Bluey themed birthday cake with rainbow toppers, sweets and a name plaque">
+      <figure class="work-item reveal-card" data-slug="bluey-nadia-cake" data-max="1122" data-cake-types="birthday kids"
+              data-caption="Bluey birthday cake" data-kicker="Kids’ cakes" data-alt="A pink Bluey themed birthday cake with rainbow toppers, sweets and a name plaque">
         <picture>
           <source type="image/avif" srcset="/images/gallery/bluey-nadia-cake-480.avif 480w, /images/gallery/bluey-nadia-cake-720.avif 720w, /images/gallery/bluey-nadia-cake-1080.avif 1080w, /images/gallery/bluey-nadia-cake-1122.avif 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
           <source type="image/webp" srcset="/images/gallery/bluey-nadia-cake-480.webp 480w, /images/gallery/bluey-nadia-cake-720.webp 720w, /images/gallery/bluey-nadia-cake-1080.webp 1080w, /images/gallery/bluey-nadia-cake-1122.webp 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
           <img src="/images/gallery/bluey-nadia-cake-720.jpg" width="1122" height="1402"
                alt="A pink Bluey themed birthday cake with rainbow toppers, sweets and a name plaque" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="14"
+        <button class="work-item__open" type="button" data-work-open="13"
                 aria-label="View Bluey birthday cake larger"></button>
-        <figcaption><span>Bluey birthday cake</span><em>Children's cakes</em></figcaption>
+        <figcaption><span>Bluey birthday cake</span><em>Kids’ cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="red-velvet-gold-botanical-cake" data-max="1254"
+      <figure class="work-item reveal-card" data-slug="red-velvet-gold-botanical-cake" data-max="1254" data-cake-types="celebration"
               data-caption="Red velvet and gold" data-kicker="Celebration cakes" data-alt="A red velvet crumbed cake with cream piping, gold baubles and dried botanicals">
         <picture>
           <source type="image/avif" srcset="/images/gallery/red-velvet-gold-botanical-cake-480.avif 480w, /images/gallery/red-velvet-gold-botanical-cake-720.avif 720w, /images/gallery/red-velvet-gold-botanical-cake-1080.avif 1080w, /images/gallery/red-velvet-gold-botanical-cake-1254.avif 1254w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -261,11 +277,11 @@
           <img src="/images/gallery/red-velvet-gold-botanical-cake-720.jpg" width="1254" height="1254"
                alt="A red velvet crumbed cake with cream piping, gold baubles and dried botanicals" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="15"
+        <button class="work-item__open" type="button" data-work-open="14"
                 aria-label="View Red velvet and gold larger"></button>
         <figcaption><span>Red velvet and gold</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="chocolate-nut-cake" data-max="1254"
+      <figure class="work-item reveal-card" data-slug="chocolate-nut-cake" data-max="1254" data-cake-types="celebration"
               data-caption="Chocolate nut cake" data-kicker="Celebration cakes" data-alt="A chocolate buttercream cake topped with chopped nuts and piped swirls">
         <picture>
           <source type="image/avif" srcset="/images/gallery/chocolate-nut-cake-480.avif 480w, /images/gallery/chocolate-nut-cake-720.avif 720w, /images/gallery/chocolate-nut-cake-1080.avif 1080w, /images/gallery/chocolate-nut-cake-1254.avif 1254w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -273,11 +289,11 @@
           <img src="/images/gallery/chocolate-nut-cake-720.jpg" width="1254" height="1254"
                alt="A chocolate buttercream cake topped with chopped nuts and piped swirls" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="16"
+        <button class="work-item__open" type="button" data-work-open="15"
                 aria-label="View Chocolate nut cake larger"></button>
         <figcaption><span>Chocolate nut cake</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="pastel-rosette-cake" data-max="1254"
+      <figure class="work-item reveal-card" data-slug="pastel-rosette-cake" data-max="1254" data-cake-types="celebration"
               data-caption="Pastel rosette cake" data-kicker="Celebration cakes" data-alt="A cream cake ringed with pink and mint buttercream rosettes and pearl beads">
         <picture>
           <source type="image/avif" srcset="/images/gallery/pastel-rosette-cake-480.avif 480w, /images/gallery/pastel-rosette-cake-720.avif 720w, /images/gallery/pastel-rosette-cake-1080.avif 1080w, /images/gallery/pastel-rosette-cake-1254.avif 1254w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -285,23 +301,23 @@
           <img src="/images/gallery/pastel-rosette-cake-720.jpg" width="1254" height="1254"
                alt="A cream cake ringed with pink and mint buttercream rosettes and pearl beads" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="17"
+        <button class="work-item__open" type="button" data-work-open="16"
                 aria-label="View Pastel rosette cake larger"></button>
         <figcaption><span>Pastel rosette cake</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="pikachu-birthday-cake" data-max="1122"
-              data-caption="Pikachu birthday cake" data-kicker="Children's cakes" data-alt="A two tier Pikachu birthday cake with sculpted ears and a Pokeball base">
+      <figure class="work-item reveal-card" data-slug="pikachu-birthday-cake" data-max="1122" data-cake-types="birthday kids"
+              data-caption="Pikachu birthday cake" data-kicker="Kids’ cakes" data-alt="A two tier Pikachu birthday cake with sculpted ears and a Pokeball base">
         <picture>
           <source type="image/avif" srcset="/images/gallery/pikachu-birthday-cake-480.avif 480w, /images/gallery/pikachu-birthday-cake-720.avif 720w, /images/gallery/pikachu-birthday-cake-1080.avif 1080w, /images/gallery/pikachu-birthday-cake-1122.avif 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
           <source type="image/webp" srcset="/images/gallery/pikachu-birthday-cake-480.webp 480w, /images/gallery/pikachu-birthday-cake-720.webp 720w, /images/gallery/pikachu-birthday-cake-1080.webp 1080w, /images/gallery/pikachu-birthday-cake-1122.webp 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
           <img src="/images/gallery/pikachu-birthday-cake-720.jpg" width="1122" height="1402"
                alt="A two tier Pikachu birthday cake with sculpted ears and a Pokeball base" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="18"
+        <button class="work-item__open" type="button" data-work-open="17"
                 aria-label="View Pikachu birthday cake larger"></button>
-        <figcaption><span>Pikachu birthday cake</span><em>Children's cakes</em></figcaption>
+        <figcaption><span>Pikachu birthday cake</span><em>Kids’ cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="50-years-grace-favour-cake" data-max="1254"
+      <figure class="work-item reveal-card" data-slug="50-years-grace-favour-cake" data-max="1254" data-cake-types="milestone"
               data-caption="Fifty years of grace" data-kicker="Milestone cakes" data-alt="An ivory milestone cake piped with Happy 50 Years of Grace and Favour and topped with white roses">
         <picture>
           <source type="image/avif" srcset="/images/gallery/50-years-grace-favour-cake-480.avif 480w, /images/gallery/50-years-grace-favour-cake-720.avif 720w, /images/gallery/50-years-grace-favour-cake-1080.avif 1080w, /images/gallery/50-years-grace-favour-cake-1254.avif 1254w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -309,11 +325,11 @@
           <img src="/images/gallery/50-years-grace-favour-cake-720.jpg" width="1254" height="1254"
                alt="An ivory milestone cake piped with Happy 50 Years of Grace and Favour and topped with white roses" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="19"
+        <button class="work-item__open" type="button" data-work-open="18"
                 aria-label="View Fifty years of grace larger"></button>
         <figcaption><span>Fifty years of grace</span><em>Milestone cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="chocolate-drip-berry-cake" data-max="1122"
+      <figure class="work-item reveal-card" data-slug="chocolate-drip-berry-cake" data-max="1122" data-cake-types="celebration"
               data-caption="Chocolate drip and berries" data-kicker="Celebration cakes" data-alt="A white buttercream cake with a dark chocolate drip and a berry compote centre">
         <picture>
           <source type="image/avif" srcset="/images/gallery/chocolate-drip-berry-cake-480.avif 480w, /images/gallery/chocolate-drip-berry-cake-720.avif 720w, /images/gallery/chocolate-drip-berry-cake-1080.avif 1080w, /images/gallery/chocolate-drip-berry-cake-1122.avif 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -321,11 +337,11 @@
           <img src="/images/gallery/chocolate-drip-berry-cake-720.jpg" width="1122" height="1402"
                alt="A white buttercream cake with a dark chocolate drip and a berry compote centre" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="20"
+        <button class="work-item__open" type="button" data-work-open="19"
                 aria-label="View Chocolate drip and berries larger"></button>
         <figcaption><span>Chocolate drip and berries</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="pink-mint-sprinkle-cake" data-max="1254"
+      <figure class="work-item reveal-card" data-slug="pink-mint-sprinkle-cake" data-max="1254" data-cake-types="birthday"
               data-caption="Pink and mint sprinkles" data-kicker="Birthday cakes" data-alt="A cream cake with pink piping, a mint green base shell border and coloured sprinkles">
         <picture>
           <source type="image/avif" srcset="/images/gallery/pink-mint-sprinkle-cake-480.avif 480w, /images/gallery/pink-mint-sprinkle-cake-720.avif 720w, /images/gallery/pink-mint-sprinkle-cake-1080.avif 1080w, /images/gallery/pink-mint-sprinkle-cake-1254.avif 1254w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -333,23 +349,23 @@
           <img src="/images/gallery/pink-mint-sprinkle-cake-720.jpg" width="1254" height="1254"
                alt="A cream cake with pink piping, a mint green base shell border and coloured sprinkles" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="21"
+        <button class="work-item__open" type="button" data-work-open="20"
                 aria-label="View Pink and mint sprinkles larger"></button>
         <figcaption><span>Pink and mint sprinkles</span><em>Birthday cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="orlando-pirates-babes-cake" data-max="1254"
-              data-caption="Orlando Pirates theme" data-kicker="Custom cakes" data-alt="A black and white Orlando Pirates themed birthday cake with the club badge on top">
+      <figure class="work-item reveal-card" data-slug="orlando-pirates-babes-cake" data-max="1254" data-cake-types="celebration birthday"
+              data-caption="Orlando Pirates theme" data-kicker="Celebration cakes" data-alt="A black and white Orlando Pirates themed birthday cake with the club badge on top">
         <picture>
           <source type="image/avif" srcset="/images/gallery/orlando-pirates-babes-cake-480.avif 480w, /images/gallery/orlando-pirates-babes-cake-720.avif 720w, /images/gallery/orlando-pirates-babes-cake-1080.avif 1080w, /images/gallery/orlando-pirates-babes-cake-1254.avif 1254w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
           <source type="image/webp" srcset="/images/gallery/orlando-pirates-babes-cake-480.webp 480w, /images/gallery/orlando-pirates-babes-cake-720.webp 720w, /images/gallery/orlando-pirates-babes-cake-1080.webp 1080w, /images/gallery/orlando-pirates-babes-cake-1254.webp 1254w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
           <img src="/images/gallery/orlando-pirates-babes-cake-720.jpg" width="1254" height="1254"
                alt="A black and white Orlando Pirates themed birthday cake with the club badge on top" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="22"
+        <button class="work-item__open" type="button" data-work-open="21"
                 aria-label="View Orlando Pirates theme larger"></button>
-        <figcaption><span>Orlando Pirates theme</span><em>Custom cakes</em></figcaption>
+        <figcaption><span>Orlando Pirates theme</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="red-velvet-ballerina-birthday-cake" data-max="1254"
+      <figure class="work-item reveal-card" data-slug="red-velvet-ballerina-birthday-cake" data-max="1254" data-cake-types="birthday"
               data-caption="Red velvet ballerina cake" data-kicker="Birthday cakes" data-alt="A red velvet crumbed birthday cake with cream piping and a ballerina cake topper">
         <picture>
           <source type="image/avif" srcset="/images/gallery/red-velvet-ballerina-birthday-cake-480.avif 480w, /images/gallery/red-velvet-ballerina-birthday-cake-720.avif 720w, /images/gallery/red-velvet-ballerina-birthday-cake-1080.avif 1080w, /images/gallery/red-velvet-ballerina-birthday-cake-1254.avif 1254w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -357,11 +373,11 @@
           <img src="/images/gallery/red-velvet-ballerina-birthday-cake-720.jpg" width="1254" height="1254"
                alt="A red velvet crumbed birthday cake with cream piping and a ballerina cake topper" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="23"
+        <button class="work-item__open" type="button" data-work-open="22"
                 aria-label="View Red velvet ballerina cake larger"></button>
         <figcaption><span>Red velvet ballerina cake</span><em>Birthday cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="chocolate-caramel-ring-cake" data-max="1254"
+      <figure class="work-item reveal-card" data-slug="chocolate-caramel-ring-cake" data-max="1254" data-cake-types="celebration"
               data-caption="Chocolate caramel ring" data-kicker="Celebration cakes" data-alt="A chocolate ring cake filled with caramel, chocolates and piped cream flowers">
         <picture>
           <source type="image/avif" srcset="/images/gallery/chocolate-caramel-ring-cake-480.avif 480w, /images/gallery/chocolate-caramel-ring-cake-720.avif 720w, /images/gallery/chocolate-caramel-ring-cake-1080.avif 1080w, /images/gallery/chocolate-caramel-ring-cake-1254.avif 1254w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -369,11 +385,11 @@
           <img src="/images/gallery/chocolate-caramel-ring-cake-720.jpg" width="1254" height="1254"
                alt="A chocolate ring cake filled with caramel, chocolates and piped cream flowers" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="24"
+        <button class="work-item__open" type="button" data-work-open="23"
                 aria-label="View Chocolate caramel ring larger"></button>
         <figcaption><span>Chocolate caramel ring</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="peach-white-birthday-cake" data-max="1122"
+      <figure class="work-item reveal-card" data-slug="peach-white-birthday-cake" data-max="1122" data-cake-types="celebration"
               data-caption="Peach and ivory ribbons" data-kicker="Celebration cakes" data-alt="A square peach and ivory cake textured with vertical piping and tied with ribbon">
         <picture>
           <source type="image/avif" srcset="/images/gallery/peach-white-birthday-cake-480.avif 480w, /images/gallery/peach-white-birthday-cake-720.avif 720w, /images/gallery/peach-white-birthday-cake-1080.avif 1080w, /images/gallery/peach-white-birthday-cake-1122.avif 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -381,11 +397,11 @@
           <img src="/images/gallery/peach-white-birthday-cake-720.jpg" width="1122" height="1402"
                alt="A square peach and ivory cake textured with vertical piping and tied with ribbon" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="25"
+        <button class="work-item__open" type="button" data-work-open="24"
                 aria-label="View Peach and ivory ribbons larger"></button>
         <figcaption><span>Peach and ivory ribbons</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="its-a-boy-cake" data-max="1122"
+      <figure class="work-item reveal-card" data-slug="its-a-boy-cake" data-max="1122" data-cake-types="celebration"
               data-caption="It is a boy cake" data-kicker="Baby showers" data-alt="A pale blue baby shower cake with an It Is A Boy plaque and sugar baby shoes on top">
         <picture>
           <source type="image/avif" srcset="/images/gallery/its-a-boy-cake-480.avif 480w, /images/gallery/its-a-boy-cake-720.avif 720w, /images/gallery/its-a-boy-cake-1080.avif 1080w, /images/gallery/its-a-boy-cake-1122.avif 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -393,11 +409,11 @@
           <img src="/images/gallery/its-a-boy-cake-720.jpg" width="1122" height="1402"
                alt="A pale blue baby shower cake with an It Is A Boy plaque and sugar baby shoes on top" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="26"
+        <button class="work-item__open" type="button" data-work-open="25"
                 aria-label="View It is a boy cake larger"></button>
         <figcaption><span>It is a boy cake</span><em>Baby showers</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="cherry-chocolate-cake" data-max="1122"
+      <figure class="work-item reveal-card" data-slug="cherry-chocolate-cake" data-max="1122" data-cake-types="celebration"
               data-caption="Cherry chocolate cake" data-kicker="Celebration cakes" data-alt="A chocolate cake covered in chocolate shavings with cream rosettes and cherries">
         <picture>
           <source type="image/avif" srcset="/images/gallery/cherry-chocolate-cake-480.avif 480w, /images/gallery/cherry-chocolate-cake-720.avif 720w, /images/gallery/cherry-chocolate-cake-1080.avif 1080w, /images/gallery/cherry-chocolate-cake-1122.avif 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -405,11 +421,11 @@
           <img src="/images/gallery/cherry-chocolate-cake-720.jpg" width="1122" height="1402"
                alt="A chocolate cake covered in chocolate shavings with cream rosettes and cherries" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="27"
+        <button class="work-item__open" type="button" data-work-open="26"
                 aria-label="View Cherry chocolate cake larger"></button>
         <figcaption><span>Cherry chocolate cake</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="purple-flower-cake" data-max="1122"
+      <figure class="work-item reveal-card" data-slug="purple-flower-cake" data-max="1122" data-cake-types="celebration"
               data-caption="Purple floral cake" data-kicker="Celebration cakes" data-alt="A cream buttercream cake scattered with small purple and lilac sugar flowers">
         <picture>
           <source type="image/avif" srcset="/images/gallery/purple-flower-cake-480.avif 480w, /images/gallery/purple-flower-cake-720.avif 720w, /images/gallery/purple-flower-cake-1080.avif 1080w, /images/gallery/purple-flower-cake-1122.avif 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -417,23 +433,23 @@
           <img src="/images/gallery/purple-flower-cake-720.jpg" width="1122" height="1402"
                alt="A cream buttercream cake scattered with small purple and lilac sugar flowers" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="28"
+        <button class="work-item__open" type="button" data-work-open="27"
                 aria-label="View Purple floral cake larger"></button>
         <figcaption><span>Purple floral cake</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="music-theme-cake" data-max="1122"
-              data-caption="Music themed cake" data-kicker="Custom cakes" data-alt="A chocolate cake decorated with gold music notes, sheet music and a gold sphere">
+      <figure class="work-item reveal-card" data-slug="music-theme-cake" data-max="1122" data-cake-types="celebration"
+              data-caption="Music themed cake" data-kicker="Celebration cakes" data-alt="A chocolate cake decorated with gold music notes, sheet music and a gold sphere">
         <picture>
           <source type="image/avif" srcset="/images/gallery/music-theme-cake-480.avif 480w, /images/gallery/music-theme-cake-720.avif 720w, /images/gallery/music-theme-cake-1080.avif 1080w, /images/gallery/music-theme-cake-1122.avif 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
           <source type="image/webp" srcset="/images/gallery/music-theme-cake-480.webp 480w, /images/gallery/music-theme-cake-720.webp 720w, /images/gallery/music-theme-cake-1080.webp 1080w, /images/gallery/music-theme-cake-1122.webp 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
           <img src="/images/gallery/music-theme-cake-720.jpg" width="1122" height="1402"
                alt="A chocolate cake decorated with gold music notes, sheet music and a gold sphere" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="29"
+        <button class="work-item__open" type="button" data-work-open="28"
                 aria-label="View Music themed cake larger"></button>
-        <figcaption><span>Music themed cake</span><em>Custom cakes</em></figcaption>
+        <figcaption><span>Music themed cake</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="strawberry-vanilla-cake" data-max="1122"
+      <figure class="work-item reveal-card" data-slug="strawberry-vanilla-cake" data-max="1122" data-cake-types="celebration"
               data-caption="Strawberry vanilla cake" data-kicker="Celebration cakes" data-alt="A vanilla cake topped with fresh strawberries arranged in a flower and a pink shell border">
         <picture>
           <source type="image/avif" srcset="/images/gallery/strawberry-vanilla-cake-480.avif 480w, /images/gallery/strawberry-vanilla-cake-720.avif 720w, /images/gallery/strawberry-vanilla-cake-1080.avif 1080w, /images/gallery/strawberry-vanilla-cake-1122.avif 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -441,11 +457,11 @@
           <img src="/images/gallery/strawberry-vanilla-cake-720.jpg" width="1122" height="1402"
                alt="A vanilla cake topped with fresh strawberries arranged in a flower and a pink shell border" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="30"
+        <button class="work-item__open" type="button" data-work-open="29"
                 aria-label="View Strawberry vanilla cake larger"></button>
         <figcaption><span>Strawberry vanilla cake</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="chocolate-birthday-cake" data-max="1254"
+      <figure class="work-item reveal-card" data-slug="chocolate-birthday-cake" data-max="1254" data-cake-types="birthday"
               data-caption="Chocolate birthday cake" data-kicker="Birthday cakes" data-alt="A chocolate birthday cake with piped rosettes, pearl baubles and a Happy Birthday plaque">
         <picture>
           <source type="image/avif" srcset="/images/gallery/chocolate-birthday-cake-480.avif 480w, /images/gallery/chocolate-birthday-cake-720.avif 720w, /images/gallery/chocolate-birthday-cake-1080.avif 1080w, /images/gallery/chocolate-birthday-cake-1254.avif 1254w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -453,11 +469,11 @@
           <img src="/images/gallery/chocolate-birthday-cake-720.jpg" width="1254" height="1254"
                alt="A chocolate birthday cake with piped rosettes, pearl baubles and a Happy Birthday plaque" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="31"
+        <button class="work-item__open" type="button" data-work-open="30"
                 aria-label="View Chocolate birthday cake larger"></button>
         <figcaption><span>Chocolate birthday cake</span><em>Birthday cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="blue-talia-birthday-cake" data-max="1122"
+      <figure class="work-item reveal-card" data-slug="blue-talia-birthday-cake" data-max="1122" data-cake-types="birthday"
               data-caption="Blue ruffle birthday cake" data-kicker="Birthday cakes" data-alt="A blue birthday cake piped with ruffles and snowflakes and personalised with a name">
         <picture>
           <source type="image/avif" srcset="/images/gallery/blue-talia-birthday-cake-480.avif 480w, /images/gallery/blue-talia-birthday-cake-720.avif 720w, /images/gallery/blue-talia-birthday-cake-1080.avif 1080w, /images/gallery/blue-talia-birthday-cake-1122.avif 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -465,11 +481,11 @@
           <img src="/images/gallery/blue-talia-birthday-cake-720.jpg" width="1122" height="1402"
                alt="A blue birthday cake piped with ruffles and snowflakes and personalised with a name" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="32"
+        <button class="work-item__open" type="button" data-work-open="31"
                 aria-label="View Blue ruffle birthday cake larger"></button>
         <figcaption><span>Blue ruffle birthday cake</span><em>Birthday cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="pink-rosette-pearl-cake" data-max="1254"
+      <figure class="work-item reveal-card" data-slug="pink-rosette-pearl-cake" data-max="1254" data-cake-types="celebration"
               data-caption="Pink rosettes and pearls" data-kicker="Celebration cakes" data-alt="A cake ringed with pink buttercream rosettes and edible pearls around a smooth top">
         <picture>
           <source type="image/avif" srcset="/images/gallery/pink-rosette-pearl-cake-480.avif 480w, /images/gallery/pink-rosette-pearl-cake-720.avif 720w, /images/gallery/pink-rosette-pearl-cake-1080.avif 1080w, /images/gallery/pink-rosette-pearl-cake-1254.avif 1254w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -477,11 +493,11 @@
           <img src="/images/gallery/pink-rosette-pearl-cake-720.jpg" width="1254" height="1254"
                alt="A cake ringed with pink buttercream rosettes and edible pearls around a smooth top" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="34"
+        <button class="work-item__open" type="button" data-work-open="32"
                 aria-label="View Pink rosettes and pearls larger"></button>
         <figcaption><span>Pink rosettes and pearls</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="chocolate-caramel-drizzle-cake" data-max="1122"
+      <figure class="work-item reveal-card" data-slug="chocolate-caramel-drizzle-cake" data-max="1122" data-cake-types="celebration"
               data-caption="Chocolate caramel drizzle" data-kicker="Celebration cakes" data-alt="A chocolate cake drizzled with caramel in a lattice and edged with piped shells">
         <picture>
           <source type="image/avif" srcset="/images/gallery/chocolate-caramel-drizzle-cake-480.avif 480w, /images/gallery/chocolate-caramel-drizzle-cake-720.avif 720w, /images/gallery/chocolate-caramel-drizzle-cake-1080.avif 1080w, /images/gallery/chocolate-caramel-drizzle-cake-1122.avif 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -489,35 +505,35 @@
           <img src="/images/gallery/chocolate-caramel-drizzle-cake-720.jpg" width="1122" height="1402"
                alt="A chocolate cake drizzled with caramel in a lattice and edged with piped shells" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="35"
+        <button class="work-item__open" type="button" data-work-open="33"
                 aria-label="View Chocolate caramel drizzle larger"></button>
         <figcaption><span>Chocolate caramel drizzle</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="rea-friends-cake" data-max="1122"
-              data-caption="Friends themed birthday" data-kicker="Children's cakes" data-alt="A pink birthday cake with Lego Friends character toppers and a name in letters">
+      <figure class="work-item reveal-card" data-slug="rea-friends-cake" data-max="1122" data-cake-types="birthday kids"
+              data-caption="Friends themed birthday" data-kicker="Kids’ cakes" data-alt="A pink birthday cake with Lego Friends character toppers and a name in letters">
         <picture>
           <source type="image/avif" srcset="/images/gallery/rea-friends-cake-480.avif 480w, /images/gallery/rea-friends-cake-720.avif 720w, /images/gallery/rea-friends-cake-1080.avif 1080w, /images/gallery/rea-friends-cake-1122.avif 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
           <source type="image/webp" srcset="/images/gallery/rea-friends-cake-480.webp 480w, /images/gallery/rea-friends-cake-720.webp 720w, /images/gallery/rea-friends-cake-1080.webp 1080w, /images/gallery/rea-friends-cake-1122.webp 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
           <img src="/images/gallery/rea-friends-cake-720.jpg" width="1122" height="1402"
                alt="A pink birthday cake with Lego Friends character toppers and a name in letters" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="36"
+        <button class="work-item__open" type="button" data-work-open="34"
                 aria-label="View Friends themed birthday larger"></button>
-        <figcaption><span>Friends themed birthday</span><em>Children's cakes</em></figcaption>
+        <figcaption><span>Friends themed birthday</span><em>Kids’ cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="april-heart-cake-dark" data-max="1440"
-              data-caption="Calendar heart cake" data-kicker="Custom cakes" data-alt="A white heart shaped cake iced with an April calendar and tied with a black ribbon">
+      <figure class="work-item reveal-card" data-slug="april-heart-cake-dark" data-max="1440" data-cake-types="celebration"
+              data-caption="Calendar heart cake" data-kicker="Celebration cakes" data-alt="A white heart shaped cake iced with an April calendar and tied with a black ribbon">
         <picture>
           <source type="image/avif" srcset="/images/gallery/april-heart-cake-dark-480.avif 480w, /images/gallery/april-heart-cake-dark-720.avif 720w, /images/gallery/april-heart-cake-dark-1080.avif 1080w, /images/gallery/april-heart-cake-dark-1440.avif 1440w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
           <source type="image/webp" srcset="/images/gallery/april-heart-cake-dark-480.webp 480w, /images/gallery/april-heart-cake-dark-720.webp 720w, /images/gallery/april-heart-cake-dark-1080.webp 1080w, /images/gallery/april-heart-cake-dark-1440.webp 1440w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
           <img src="/images/gallery/april-heart-cake-dark-720.jpg" width="1448" height="1086"
                alt="A white heart shaped cake iced with an April calendar and tied with a black ribbon" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="37"
+        <button class="work-item__open" type="button" data-work-open="35"
                 aria-label="View Calendar heart cake larger"></button>
-        <figcaption><span>Calendar heart cake</span><em>Custom cakes</em></figcaption>
+        <figcaption><span>Calendar heart cake</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="chocolate-shaved-truffle-cake" data-max="1086"
+      <figure class="work-item reveal-card" data-slug="chocolate-shaved-truffle-cake" data-max="1086" data-cake-types="celebration"
               data-caption="Chocolate truffle cake" data-kicker="Celebration cakes" data-alt="A tall cake covered completely in curled chocolate shavings">
         <picture>
           <source type="image/avif" srcset="/images/gallery/chocolate-shaved-truffle-cake-480.avif 480w, /images/gallery/chocolate-shaved-truffle-cake-720.avif 720w, /images/gallery/chocolate-shaved-truffle-cake-1080.avif 1080w, /images/gallery/chocolate-shaved-truffle-cake-1086.avif 1086w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -525,11 +541,11 @@
           <img src="/images/gallery/chocolate-shaved-truffle-cake-720.jpg" width="1086" height="1448"
                alt="A tall cake covered completely in curled chocolate shavings" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="38"
+        <button class="work-item__open" type="button" data-work-open="36"
                 aria-label="View Chocolate truffle cake larger"></button>
         <figcaption><span>Chocolate truffle cake</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="talia-12th-birthday-cake" data-max="1254"
+      <figure class="work-item reveal-card" data-slug="talia-12th-birthday-cake" data-max="1254" data-cake-types="birthday kids"
               data-caption="Twelfth birthday cake" data-kicker="Birthday cakes" data-alt="An ivory twelfth birthday cake with a gold name topper, butterflies and a Happy 12th plaque">
         <picture>
           <source type="image/avif" srcset="/images/gallery/talia-12th-birthday-cake-480.avif 480w, /images/gallery/talia-12th-birthday-cake-720.avif 720w, /images/gallery/talia-12th-birthday-cake-1080.avif 1080w, /images/gallery/talia-12th-birthday-cake-1254.avif 1254w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -537,11 +553,11 @@
           <img src="/images/gallery/talia-12th-birthday-cake-720.jpg" width="1254" height="1254"
                alt="An ivory twelfth birthday cake with a gold name topper, butterflies and a Happy 12th plaque" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="39"
+        <button class="work-item__open" type="button" data-work-open="37"
                 aria-label="View Twelfth birthday cake larger"></button>
         <figcaption><span>Twelfth birthday cake</span><em>Birthday cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="red-velvet-cake-2" data-max="1122"
+      <figure class="work-item reveal-card" data-slug="red-velvet-cake-2" data-max="1122" data-cake-types="celebration"
               data-caption="Red velvet cake" data-kicker="Celebration cakes" data-alt="A red velvet cake crumbed in red velvet with cream cheese rosettes around the top">
         <picture>
           <source type="image/avif" srcset="/images/gallery/red-velvet-cake-2-480.avif 480w, /images/gallery/red-velvet-cake-2-720.avif 720w, /images/gallery/red-velvet-cake-2-1080.avif 1080w, /images/gallery/red-velvet-cake-2-1122.avif 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -549,11 +565,11 @@
           <img src="/images/gallery/red-velvet-cake-2-720.jpg" width="1122" height="1402"
                alt="A red velvet cake crumbed in red velvet with cream cheese rosettes around the top" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="40"
+        <button class="work-item__open" type="button" data-work-open="38"
                 aria-label="View Red velvet cake larger"></button>
         <figcaption><span>Red velvet cake</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="easter-bunny-cake" data-max="1161"
+      <figure class="work-item reveal-card" data-slug="easter-bunny-cake" data-max="1161" data-cake-types="celebration"
               data-caption="Easter bunny cake" data-kicker="Seasonal cakes" data-alt="A chocolate Easter cake with a sugar bunny face and pastel eggs around the base">
         <picture>
           <source type="image/avif" srcset="/images/gallery/easter-bunny-cake-480.avif 480w, /images/gallery/easter-bunny-cake-720.avif 720w, /images/gallery/easter-bunny-cake-1080.avif 1080w, /images/gallery/easter-bunny-cake-1161.avif 1161w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -561,11 +577,11 @@
           <img src="/images/gallery/easter-bunny-cake-720.jpg" width="1161" height="1355"
                alt="A chocolate Easter cake with a sugar bunny face and pastel eggs around the base" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="41"
+        <button class="work-item__open" type="button" data-work-open="39"
                 aria-label="View Easter bunny cake larger"></button>
         <figcaption><span>Easter bunny cake</span><em>Seasonal cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="pastel-chocolate-cake" data-max="1254"
+      <figure class="work-item reveal-card" data-slug="pastel-chocolate-cake" data-max="1254" data-cake-types="celebration"
               data-caption="Pastel chocolate cake" data-kicker="Celebration cakes" data-alt="A chocolate cake piped with pastel buttercream flowers and chocolate shavings">
         <picture>
           <source type="image/avif" srcset="/images/gallery/pastel-chocolate-cake-480.avif 480w, /images/gallery/pastel-chocolate-cake-720.avif 720w, /images/gallery/pastel-chocolate-cake-1080.avif 1080w, /images/gallery/pastel-chocolate-cake-1254.avif 1254w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -573,11 +589,11 @@
           <img src="/images/gallery/pastel-chocolate-cake-720.jpg" width="1254" height="1254"
                alt="A chocolate cake piped with pastel buttercream flowers and chocolate shavings" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="42"
+        <button class="work-item__open" type="button" data-work-open="40"
                 aria-label="View Pastel chocolate cake larger"></button>
         <figcaption><span>Pastel chocolate cake</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="christmas-square-cake" data-max="1254"
+      <figure class="work-item reveal-card" data-slug="christmas-square-cake" data-max="1254" data-cake-types="celebration"
               data-caption="Christmas square cake" data-kicker="Seasonal cakes" data-alt="A white fondant Christmas cake decorated with candy canes, a stocking and sugar trees">
         <picture>
           <source type="image/avif" srcset="/images/gallery/christmas-square-cake-480.avif 480w, /images/gallery/christmas-square-cake-720.avif 720w, /images/gallery/christmas-square-cake-1080.avif 1080w, /images/gallery/christmas-square-cake-1254.avif 1254w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -585,11 +601,11 @@
           <img src="/images/gallery/christmas-square-cake-720.jpg" width="1254" height="1254"
                alt="A white fondant Christmas cake decorated with candy canes, a stocking and sugar trees" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="43"
+        <button class="work-item__open" type="button" data-work-open="41"
                 aria-label="View Christmas square cake larger"></button>
         <figcaption><span>Christmas square cake</span><em>Seasonal cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="red-velvet-birthday-cake" data-max="1086"
+      <figure class="work-item reveal-card" data-slug="red-velvet-birthday-cake" data-max="1086" data-cake-types="birthday"
               data-caption="Red velvet celebration" data-kicker="Birthday cakes" data-alt="A red velvet cake with gold and pearl baubles, a sugar champagne bottle and a Happy Birthday banner">
         <picture>
           <source type="image/avif" srcset="/images/gallery/red-velvet-birthday-cake-480.avif 480w, /images/gallery/red-velvet-birthday-cake-720.avif 720w, /images/gallery/red-velvet-birthday-cake-1080.avif 1080w, /images/gallery/red-velvet-birthday-cake-1086.avif 1086w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -597,11 +613,11 @@
           <img src="/images/gallery/red-velvet-birthday-cake-720.jpg" width="1086" height="1448"
                alt="A red velvet cake with gold and pearl baubles, a sugar champagne bottle and a Happy Birthday banner" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="44"
+        <button class="work-item__open" type="button" data-work-open="42"
                 aria-label="View Red velvet celebration larger"></button>
         <figcaption><span>Red velvet celebration</span><em>Birthday cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="chocolate-caramel-cake" data-max="1122"
+      <figure class="work-item reveal-card" data-slug="chocolate-caramel-cake" data-max="1122" data-cake-types="celebration"
               data-caption="Chocolate caramel cake" data-kicker="Celebration cakes" data-alt="A textured chocolate buttercream cake dotted with caramel truffles">
         <picture>
           <source type="image/avif" srcset="/images/gallery/chocolate-caramel-cake-480.avif 480w, /images/gallery/chocolate-caramel-cake-720.avif 720w, /images/gallery/chocolate-caramel-cake-1080.avif 1080w, /images/gallery/chocolate-caramel-cake-1122.avif 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -609,11 +625,11 @@
           <img src="/images/gallery/chocolate-caramel-cake-720.jpg" width="1122" height="1402"
                alt="A textured chocolate buttercream cake dotted with caramel truffles" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="45"
+        <button class="work-item__open" type="button" data-work-open="43"
                 aria-label="View Chocolate caramel cake larger"></button>
         <figcaption><span>Chocolate caramel cake</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="christmas-sheet-cake" data-max="1122"
+      <figure class="work-item reveal-card" data-slug="christmas-sheet-cake" data-max="1122" data-cake-types="celebration"
               data-caption="Christmas sheet cake" data-kicker="Seasonal cakes" data-alt="A festive sheet cake piped with red and green rosettes and a heart with initials">
         <picture>
           <source type="image/avif" srcset="/images/gallery/christmas-sheet-cake-480.avif 480w, /images/gallery/christmas-sheet-cake-720.avif 720w, /images/gallery/christmas-sheet-cake-1080.avif 1080w, /images/gallery/christmas-sheet-cake-1122.avif 1122w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -621,11 +637,11 @@
           <img src="/images/gallery/christmas-sheet-cake-720.jpg" width="1122" height="1402"
                alt="A festive sheet cake piped with red and green rosettes and a heart with initials" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="46"
+        <button class="work-item__open" type="button" data-work-open="44"
                 aria-label="View Christmas sheet cake larger"></button>
         <figcaption><span>Christmas sheet cake</span><em>Seasonal cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="red-velvet-heart-cake" data-max="1086"
+      <figure class="work-item reveal-card" data-slug="red-velvet-heart-cake" data-max="1086" data-cake-types="celebration"
               data-caption="Red velvet heart cake" data-kicker="Celebration cakes" data-alt="A heart shaped red velvet cake with a cream shell border and coloured sprinkles">
         <picture>
           <source type="image/avif" srcset="/images/gallery/red-velvet-heart-cake-480.avif 480w, /images/gallery/red-velvet-heart-cake-720.avif 720w, /images/gallery/red-velvet-heart-cake-1080.avif 1080w, /images/gallery/red-velvet-heart-cake-1086.avif 1086w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -633,11 +649,11 @@
           <img src="/images/gallery/red-velvet-heart-cake-720.jpg" width="1086" height="1448"
                alt="A heart shaped red velvet cake with a cream shell border and coloured sprinkles" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="47"
+        <button class="work-item__open" type="button" data-work-open="45"
                 aria-label="View Red velvet heart cake larger"></button>
         <figcaption><span>Red velvet heart cake</span><em>Celebration cakes</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="chocolate-and-vanilla-cakes" data-max="1440"
+      <figure class="work-item reveal-card" data-slug="chocolate-and-vanilla-cakes" data-max="1440" data-cake-types=""
               data-caption="Chocolate and vanilla" data-kicker="Made to order" data-alt="Three cakes together, one pink vanilla with roses and two chocolate with piped swirls">
         <picture>
           <source type="image/avif" srcset="/images/gallery/chocolate-and-vanilla-cakes-480.avif 480w, /images/gallery/chocolate-and-vanilla-cakes-720.avif 720w, /images/gallery/chocolate-and-vanilla-cakes-1080.avif 1080w, /images/gallery/chocolate-and-vanilla-cakes-1440.avif 1440w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -645,11 +661,11 @@
           <img src="/images/gallery/chocolate-and-vanilla-cakes-720.jpg" width="1441" height="1091"
                alt="Three cakes together, one pink vanilla with roses and two chocolate with piped swirls" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="48"
+        <button class="work-item__open" type="button" data-work-open="46"
                 aria-label="View Chocolate and vanilla larger"></button>
         <figcaption><span>Chocolate and vanilla</span><em>Made to order</em></figcaption>
       </figure>
-      <figure class="work-item reveal-card" data-slug="cut-cake" data-max="941"
+      <figure class="work-item reveal-card" data-slug="cut-cake" data-max="941" data-cake-types=""
               data-caption="Cut to show the layers" data-kicker="Made to order" data-alt="A pastel cake cut open to show its sponge layers and filling">
         <picture>
           <source type="image/avif" srcset="/images/gallery/cut-cake-480.avif 480w, /images/gallery/cut-cake-720.avif 720w, /images/gallery/cut-cake-941.avif 941w" sizes="(max-width: 520px) calc(100vw - 2.8rem), (max-width: 900px) calc((100vw - 6rem) / 2), calc((100vw - 10rem) / 3)" />
@@ -657,7 +673,7 @@
           <img src="/images/gallery/cut-cake-720.jpg" width="941" height="1672"
                alt="A pastel cake cut open to show its sponge layers and filling" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="49"
+        <button class="work-item__open" type="button" data-work-open="47"
                 aria-label="View Cut to show the layers larger"></button>
         <figcaption><span>Cut to show the layers</span><em>Made to order</em></figcaption>
       </figure>
@@ -678,7 +694,7 @@
           <img src="/images/gallery/assorted-sprinkle-cupcakes-720.jpg" width="1312" height="1199"
                alt="Vanilla and chocolate cupcakes swirled with buttercream and finished with sprinkles" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="50"
+        <button class="work-item__open" type="button" data-work-open="48"
                 aria-label="View Assorted sprinkle cupcakes larger"></button>
         <figcaption><span>Assorted sprinkle cupcakes</span><em>By the dozen</em></figcaption>
       </figure>
@@ -690,7 +706,7 @@
           <img src="/images/gallery/pink-flower-vanilla-cupcakes-720.jpg" width="1312" height="1199"
                alt="Vanilla cupcakes piped with cream swirls and topped with pink sugar blossoms" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="51"
+        <button class="work-item__open" type="button" data-work-open="49"
                 aria-label="View Vanilla blossom cupcakes larger"></button>
         <figcaption><span>Vanilla blossom cupcakes</span><em>By the dozen</em></figcaption>
       </figure>
@@ -702,7 +718,7 @@
           <img src="/images/gallery/red-velvet-lavender-cupcakes-720.jpg" width="1312" height="1199"
                alt="Red velvet cupcakes piped with cream and lavender buttercream swirls" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="52"
+        <button class="work-item__open" type="button" data-work-open="50"
                 aria-label="View Red velvet cupcakes larger"></button>
         <figcaption><span>Red velvet cupcakes</span><em>By the dozen</em></figcaption>
       </figure>
@@ -714,7 +730,7 @@
           <img src="/images/gallery/tuxedo-cupcakes-720.jpg" width="1448" height="1086"
                alt="A tray of tuxedo cupcakes iced in white with dark chocolate centres" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="53"
+        <button class="work-item__open" type="button" data-work-open="51"
                 aria-label="View Tuxedo cupcakes larger"></button>
         <figcaption><span>Tuxedo cupcakes</span><em>By the dozen</em></figcaption>
       </figure>
@@ -726,7 +742,7 @@
           <img src="/images/gallery/easter-cupcakes-720.jpg" width="1086" height="1448"
                alt="A box of Easter cupcakes topped with pastel sugar eggs and sprinkles" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="54"
+        <button class="work-item__open" type="button" data-work-open="52"
                 aria-label="View Easter cupcakes, boxed larger"></button>
         <figcaption><span>Easter cupcakes, boxed</span><em>Seasonal cupcakes</em></figcaption>
       </figure>
@@ -747,7 +763,7 @@
           <img src="/images/gallery/scones-on-cooling-rack-720.jpg" width="1254" height="1254"
                alt="Golden scones cooling together on a wire rack" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="55"
+        <button class="work-item__open" type="button" data-work-open="53"
                 aria-label="View Freshly baked scones larger"></button>
         <figcaption><span>Freshly baked scones</span><em>Baked fresh</em></figcaption>
       </figure>
@@ -759,7 +775,7 @@
           <img src="/images/gallery/scones-gift-boxes-720.jpg" width="1122" height="1402"
                alt="Two white boxes filled with scones and tied with ribbon" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="56"
+        <button class="work-item__open" type="button" data-work-open="54"
                 aria-label="View Scones, boxed to gift larger"></button>
         <figcaption><span>Scones, boxed to gift</span><em>Gift boxes</em></figcaption>
       </figure>
@@ -780,7 +796,7 @@
           <img src="/images/gallery/chocolate-chip-cookie-tins-720.jpg" width="1145" height="1374"
                alt="Chocolate chip biscuits packed into red and gold gift tins" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="57"
+        <button class="work-item__open" type="button" data-work-open="55"
                 aria-label="View Choc chip biscuits, tinned larger"></button>
         <figcaption><span>Choc chip biscuits, tinned</span><em>Biscuits</em></figcaption>
       </figure>
@@ -792,7 +808,7 @@
           <img src="/images/gallery/jam-crumble-bars-720.jpg" width="1312" height="1199"
                alt="A boxed tray of jam crumble squares dusted with icing sugar" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="58"
+        <button class="work-item__open" type="button" data-work-open="56"
                 aria-label="View Jam crumble squares larger"></button>
         <figcaption><span>Jam crumble squares</span><em>Bars</em></figcaption>
       </figure>
@@ -804,7 +820,7 @@
           <img src="/images/gallery/granola-bars-720.jpg" width="1448" height="1086"
                alt="Oat and berry granola bars cut into fingers on a cooling rack" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="59"
+        <button class="work-item__open" type="button" data-work-open="57"
                 aria-label="View Granola bars larger"></button>
         <figcaption><span>Granola bars</span><em>Bars</em></figcaption>
       </figure>
@@ -816,7 +832,7 @@
           <img src="/images/gallery/packaged-rusks-display-720.jpg" width="1086" height="1448"
                alt="Bags of buttermilk rusks packed and stacked on a wooden board" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="60"
+        <button class="work-item__open" type="button" data-work-open="58"
                 aria-label="View Buttermilk rusks, packed larger"></button>
         <figcaption><span>Buttermilk rusks, packed</span><em>Rusks</em></figcaption>
       </figure>
@@ -828,7 +844,7 @@
           <img src="/images/gallery/christmas-decorated-cookies-720.jpg" width="1312" height="1199"
                alt="Iced Christmas biscuits decorated as trees, baubles and snowflakes on a plate" decoding="async" loading="lazy" />
         </picture>
-        <button class="work-item__open" type="button" data-work-open="61"
+        <button class="work-item__open" type="button" data-work-open="59"
                 aria-label="View Iced Christmas biscuits larger"></button>
         <figcaption><span>Iced Christmas biscuits</span><em>Seasonal biscuits</em></figcaption>
       </figure>

@@ -21,7 +21,7 @@
   {
    "id": "cakes",
    "filter": "Cakes",
-   "title": "Celebration &amp; custom cakes",
+   "title": "Cakes",
    "sub": "Birthdays, anniversaries, weddings and the cakes dreamed up from scratch. Each one made to order, in the flavour and finish you choose.",
    "items": [
     { "slug": "caramel-chocolate-cake", "caption": "Caramel chocolate cake", "kicker": "Celebration cakes", "alt": "A chocolate celebration cake under a caramel lattice, finished with buttercream swirls and praline" },

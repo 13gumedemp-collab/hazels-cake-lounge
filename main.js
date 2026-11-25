@@ -1273,17 +1273,71 @@ import { createClient } from '@supabase/supabase-js';
     const workFilter = $('#workFilter');
     if (workFilter) {
       const groups = $$('.workgroup');
+      const finder = $('#cakeFinder');
+      const cakeItems = $$('.workgroup[data-cat="cakes"] .work-item');
+      const cakeTypes = finder ? $$('[data-cake-type]', finder) : [];
+      const search = finder && $('#cakeSearch', finder);
+      const status = finder && $('#cakeSearchStatus', finder);
+      let activeGroup = 'all';
+      let activeType = 'all';
+      const words = (value) => value.normalize('NFKD').toLowerCase()
+        .replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '')
+        .split(/[^a-z0-9]+/).filter(Boolean).map((word) => ({
+          cakes: 'cake', kids: 'kid', children: 'kid', childrens: 'kid',
+          birthdays: 'birthday', milestones: 'milestone', celebrations: 'celebration',
+        })[word] || word);
+      const cakeIndex = cakeItems.map((item) => ({
+        item, types: (item.dataset.cakeTypes || '').split(' '),
+        terms: words([item.dataset.caption, item.dataset.kicker, item.dataset.alt,
+          item.dataset.cakeTypes, 'cake'].join(' ')),
+      }));
+      const setActive = (buttons, active) => buttons.forEach((button) => {
+        const selected = button === active;
+        button.classList.toggle('is-active', selected);
+        button.setAttribute('aria-pressed', String(selected));
+      });
+      const render = () => {
+        const cakesOnly = activeGroup === 'cakes';
+        if (finder) finder.hidden = !cakesOnly;
+        groups.forEach((g) => { g.hidden = !(activeGroup === 'all' || g.dataset.cat === activeGroup); });
+        const query = words(search?.value || '');
+        let count = 0;
+        cakeIndex.forEach(({ item, types, terms }) => {
+          item.hidden = cakesOnly && ((activeType !== 'all' && !types.includes(activeType))
+            || !query.every((term) => terms.some((word) => word.startsWith(term))));
+          if (!item.hidden) count++;
+        });
+        if (status && cakesOnly) status.textContent = count
+          ? `${count} ${count === 1 ? 'cake' : 'cakes'} shown.`
+          : 'No cakes match. Try another search or clear the filters.';
+        requestAnimationFrame(() => {
+          $$('.workgroup:not([hidden]) .reveal-card:not([hidden]), .workgroup:not([hidden]) .reveal-up')
+            .forEach((el) => el.classList.add('in'));
+        });
+      };
+
       workFilter.addEventListener('click', (e) => {
         const b = e.target.closest('.workfilter__btn');
         if (!b) return;
-        $$('.workfilter__btn', workFilter).forEach((x) => x.classList.toggle('is-active', x === b));
-        const cat = b.dataset.cat;
-        groups.forEach((g) => { g.hidden = !(cat === 'all' || g.dataset.cat === cat); });
-        // Re-reveal any cards that were hidden when they animate back in.
-        requestAnimationFrame(() => {
-          $$('.workgroup:not([hidden]) .reveal-card, .workgroup:not([hidden]) .reveal-up').forEach((el) => el.classList.add('in'));
-        });
+        activeGroup = b.dataset.cat;
+        setActive($$('.workfilter__btn', workFilter), b);
+        render();
         window.scrollTo({ top: workFilter.getBoundingClientRect().top + window.scrollY - 90, behavior: reduce ? 'auto' : 'smooth' });
+      });
+      finder?.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-cake-type]');
+        if (!b) return;
+        activeType = b.dataset.cakeType;
+        setActive(cakeTypes, b);
+        render();
+      });
+      search?.addEventListener('input', render);
+      (finder && $('#cakeSearchReset', finder))?.addEventListener('click', () => {
+        activeType = 'all';
+        search.value = '';
+        setActive(cakeTypes, cakeTypes[0]);
+        render();
+        search.focus();
       });
     }
 
@@ -1360,7 +1414,7 @@ import { createClient } from '@supabase/supabase-js';
 
       const open = (fig) => {
         // Only photographs in a visible group, so paging matches the active filter.
-        shown = allItems.filter((el) => !el.closest('.workgroup')?.hidden);
+        shown = allItems.filter((el) => !el.hidden && !el.closest('.workgroup')?.hidden);
         at = shown.indexOf(fig);
         if (at < 0) { shown = [fig]; at = 0; }
         lastFocus = document.activeElement;

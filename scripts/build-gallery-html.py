@@ -14,6 +14,7 @@ Run from the repo root, after scripts/optimise-gallery-images.py:
 
 from __future__ import annotations
 
+from html import escape
 import json
 import re
 from pathlib import Path
@@ -37,25 +38,46 @@ def srcset(slug: str, widths: list[int], ext: str) -> str:
     return ", ".join(f"/images/gallery/{slug}-{w}.{ext} {w}w" for w in widths)
 
 
-def figure(item: dict, built: dict, index: int, eager: bool) -> str:
+def cake_labels(item: dict) -> tuple[str, str]:
+    """Use the published descriptions, not assumed recipe or occasion details."""
+    kicker = item["kicker"]
+    description = " ".join(item[key] for key in ("caption", "alt")).lower()
+    tags = []
+    if kicker in ("Celebration cakes", "Custom cakes", "Baby showers", "Seasonal cakes"):
+        tags.append("celebration")
+    if kicker == "Birthday cakes" or re.search(r"\bbirthday\b", description):
+        tags.append("birthday")
+    if kicker == "Children's cakes" or re.search(r"\btwelfth birthday\b", description):
+        tags.append("kids")
+    if kicker == "Milestone cakes":
+        tags.append("milestone")
+    display = {"Custom cakes": "Celebration cakes", "Children's cakes": "Kids’ cakes"}.get(kicker, kicker)
+    return " ".join(tags), display
+
+
+def figure(item: dict, built: dict, index: int, eager: bool, category: str) -> str:
     slug = item["slug"]
     widths = built["widths"]
     largest = widths[-1]
-    cap = item["caption"]
+    cap = escape(item["caption"], quote=True)
+    alt = escape(item["alt"], quote=True)
+    tags, label = cake_labels(item) if category == "cakes" else ("", item["kicker"])
+    label = escape(label, quote=True)
+    tag_attr = f' data-cake-types="{tags}"' if category == "cakes" else ""
     # An eager first row stops the top of the gallery flashing empty; everything
     # below the fold waits until it is near the viewport.
     loading = 'fetchpriority="high"' if eager else 'loading="lazy"'
-    return f"""      <figure class="work-item reveal-card" data-slug="{slug}" data-max="{largest}"
-              data-caption="{cap}" data-kicker="{item['kicker']}" data-alt="{item['alt']}">
+    return f"""      <figure class="work-item reveal-card" data-slug="{slug}" data-max="{largest}"{tag_attr}
+              data-caption="{cap}" data-kicker="{label}" data-alt="{alt}">
         <picture>
           <source type="image/avif" srcset="{srcset(slug, widths, 'avif')}" sizes="{SIZES}" />
           <source type="image/webp" srcset="{srcset(slug, widths, 'webp')}" sizes="{SIZES}" />
           <img src="/images/gallery/{slug}-720.jpg" width="{built['width']}" height="{built['height']}"
-               alt="{item['alt']}" decoding="async" {loading} />
+               alt="{alt}" decoding="async" {loading} />
         </picture>
         <button class="work-item__open" type="button" data-work-open="{index}"
                 aria-label="View {cap} larger"></button>
-        <figcaption><span>{cap}</span><em>{item['kicker']}</em></figcaption>
+        <figcaption><span>{cap}</span><em>{label}</em></figcaption>
       </figure>
 """
 
@@ -64,14 +86,14 @@ def main() -> int:
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     built = {b["slug"]: b for b in json.loads(BUILT.read_text(encoding="utf-8"))}
 
-    filters = ['      <button class="workfilter__btn is-active" data-cat="all" data-cursor="link">Everything</button>']
+    filters = ['      <button class="workfilter__btn is-active" data-cat="all" type="button" aria-pressed="true" data-cursor="link">Everything</button>']
     groups = []
     index = 0
 
     for cat in manifest["categories"]:
         filters.append(
             f'      <button class="workfilter__btn" data-cat="{cat["id"]}" '
-            f'data-cursor="link">{cat["filter"]}</button>'
+            f'type="button" aria-pressed="false" data-cursor="link">{cat["filter"]}</button>'
         )
         figures = []
         for item in cat["items"]:
@@ -82,7 +104,7 @@ def main() -> int:
                     "Run scripts/optimise-gallery-images.py first."
                 )
             # Only the very first few images are worth fetching eagerly.
-            figures.append(figure(item, b, index, eager=index < 3))
+            figures.append(figure(item, b, index, eager=index < 3, category=cat["id"]))
             index += 1
 
         groups.append(
