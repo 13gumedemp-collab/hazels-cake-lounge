@@ -997,7 +997,7 @@ import { createClient } from '@supabase/supabase-js';
     /* ---- inspiration upload (multiple images, drag and drop) ---- */
     const drop = $('#enqDrop', overlay);
     const fileInput = $('#enqFile', overlay);
-    const dropStatus = $('.enq__drop-status', overlay);
+    const dropStatus = $('.enq__drop-status', steps[1]);
     const thumbs = $('#enqThumbs', overlay);
     const galleryReferenceNote = $('#enqGalleryReferenceNote', overlay);
     let galleryReference = null;
