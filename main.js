@@ -1274,10 +1274,12 @@ import { createClient } from '@supabase/supabase-js';
     if (workFilter) {
       const groups = $$('.workgroup');
       const finder = $('#cakeFinder');
-      const cakeItems = $$('.workgroup[data-cat="cakes"] .work-item');
+      const searchBox = $('#workSearch');
+      const groupButtons = $$('.workfilter__btn', workFilter);
       const cakeTypes = finder ? $$('[data-cake-type]', finder) : [];
-      const search = finder && $('#cakeSearch', finder);
-      const status = finder && $('#cakeSearchStatus', finder);
+      const search = searchBox && $('#gallerySearch', searchBox);
+      const resetSearch = searchBox && $('#gallerySearchReset', searchBox);
+      const status = searchBox && $('#gallerySearchStatus', searchBox);
       let activeGroup = 'all';
       let activeType = 'all';
       const words = (value) => value.normalize('NFKD').toLowerCase()
@@ -1285,11 +1287,15 @@ import { createClient } from '@supabase/supabase-js';
         .split(/[^a-z0-9]+/).filter(Boolean).map((word) => ({
           cakes: 'cake', kids: 'kid', children: 'kid', childrens: 'kid',
           birthdays: 'birthday', milestones: 'milestone', celebrations: 'celebration',
+          cupcakes: 'cupcake', scones: 'scone', biscuits: 'biscuit', bars: 'bar', rusks: 'rusk',
         })[word] || word);
-      const cakeIndex = cakeItems.map((item) => ({
-        item, types: (item.dataset.cakeTypes || '').split(' '),
-        terms: words([item.dataset.caption, item.dataset.kicker, item.dataset.alt,
-          item.dataset.cakeTypes, 'cake'].join(' ')),
+      const galleryIndex = groups.map((group) => ({
+        group,
+        items: $$('.work-item', group).map((item) => ({
+          item, types: (item.dataset.cakeTypes || '').split(' '),
+          terms: words([item.dataset.caption, item.dataset.kicker, item.dataset.alt,
+            item.dataset.cakeTypes, group.dataset.cat === 'biscuits' ? '' : group.dataset.cat].join(' ')),
+        })),
       }));
       const setActive = (buttons, active) => buttons.forEach((button) => {
         const selected = button === active;
@@ -1297,19 +1303,26 @@ import { createClient } from '@supabase/supabase-js';
         button.setAttribute('aria-pressed', String(selected));
       });
       const render = () => {
-        const cakesOnly = activeGroup === 'cakes';
-        if (finder) finder.hidden = !cakesOnly;
-        groups.forEach((g) => { g.hidden = !(activeGroup === 'all' || g.dataset.cat === activeGroup); });
         const query = words(search?.value || '');
+        const isSearch = query.length > 0;
+        const cakesOnly = activeGroup === 'cakes' && !isSearch;
+        if (finder) finder.hidden = !cakesOnly;
+        if (resetSearch) resetSearch.hidden = !search.value;
         let count = 0;
-        cakeIndex.forEach(({ item, types, terms }) => {
-          item.hidden = cakesOnly && ((activeType !== 'all' && !types.includes(activeType))
-            || !query.every((term) => terms.some((word) => word.startsWith(term))));
-          if (!item.hidden) count++;
+        galleryIndex.forEach(({ group, items }) => {
+          let visible = 0;
+          items.forEach(({ item, types, terms }) => {
+            item.hidden = isSearch
+              ? !query.every((term) => terms.some((word) => word.startsWith(term)))
+              : cakesOnly && group.dataset.cat === 'cakes' && activeType !== 'all' && !types.includes(activeType);
+            if (!item.hidden) visible++;
+          });
+          group.hidden = isSearch ? visible === 0 : !(activeGroup === 'all' || group.dataset.cat === activeGroup);
+          if (!group.hidden) count += visible;
         });
-        if (status && cakesOnly) status.textContent = count
-          ? `${count} ${count === 1 ? 'cake' : 'cakes'} shown.`
-          : 'No cakes match. Try another search or clear the filters.';
+        if (status) status.textContent = !isSearch ? '' : count
+          ? `${count} ${count === 1 ? 'result' : 'results'} across the gallery.`
+          : 'No matches. Try searching for a cake, cupcake or scone.';
         requestAnimationFrame(() => {
           $$('.workgroup:not([hidden]) .reveal-card:not([hidden]), .workgroup:not([hidden]) .reveal-up')
             .forEach((el) => el.classList.add('in'));
@@ -1320,7 +1333,8 @@ import { createClient } from '@supabase/supabase-js';
         const b = e.target.closest('.workfilter__btn');
         if (!b) return;
         activeGroup = b.dataset.cat;
-        setActive($$('.workfilter__btn', workFilter), b);
+        if (search) search.value = '';
+        setActive(groupButtons, b);
         render();
         window.scrollTo({ top: workFilter.getBoundingClientRect().top + window.scrollY - 90, behavior: reduce ? 'auto' : 'smooth' });
       });
@@ -1331,11 +1345,17 @@ import { createClient } from '@supabase/supabase-js';
         setActive(cakeTypes, b);
         render();
       });
-      search?.addEventListener('input', render);
-      (finder && $('#cakeSearchReset', finder))?.addEventListener('click', () => {
-        activeType = 'all';
+      search?.addEventListener('input', () => {
+        if (words(search.value).length) {
+          activeGroup = 'all';
+          activeType = 'all';
+          setActive(groupButtons, groupButtons[0]);
+          setActive(cakeTypes, cakeTypes[0]);
+        }
+        render();
+      });
+      resetSearch?.addEventListener('click', () => {
         search.value = '';
-        setActive(cakeTypes, cakeTypes[0]);
         render();
         search.focus();
       });

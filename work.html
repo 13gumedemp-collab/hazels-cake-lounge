@@ -59,7 +59,17 @@
 
   <main id="top">
     <section class="page-hero">
-      <p class="page-hero__eyebrow reveal-up">My work</p>
+      <div class="workhero__top">
+        <p class="page-hero__eyebrow reveal-up">My work</p>
+        <div class="worksearch" id="workSearch" role="search" aria-label="My Work gallery">
+          <label for="gallerySearch">Search the gallery</label>
+          <div class="worksearch__controls">
+            <input id="gallerySearch" type="search" placeholder="Cake, cupcake or scone" aria-describedby="gallerySearchStatus" />
+            <button id="gallerySearchReset" type="button" aria-label="Clear gallery search" hidden>Clear</button>
+          </div>
+          <p id="gallerySearchStatus" class="worksearch__status" role="status" aria-atomic="true"></p>
+        </div>
+      </div>
       <h1 class="page-hero__title">
         <span class="kinetic" data-split="words" data-stagger="0.05" data-distance="28">Made by hand,</span>
         <span class="kinetic gold" data-split="words" data-stagger="0.05" data-distance="28" data-delay="0.12">one order at a time.</span>
@@ -85,12 +95,7 @@
         <button class="workfilter__btn" type="button" data-cake-type="kids" aria-pressed="false">Kids’</button>
         <button class="workfilter__btn" type="button" data-cake-type="milestone" aria-pressed="false">Milestone</button>
       </div>
-      <label for="cakeSearch">Search cakes</label>
-      <div class="cakefinder__search">
-        <input id="cakeSearch" type="search" placeholder="Chocolate or vanilla" />
-        <button id="cakeSearchReset" type="button">Clear filters</button>
-      </div>
-      <p id="cakeSearchStatus" class="cakefinder__status" role="status" aria-atomic="true"></p>
+
     </div>
 
     <!-- GALLERY:START -->
