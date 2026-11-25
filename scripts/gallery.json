@@ -116,7 +116,7 @@
 
  "pages": {
   "_comment": "Product photographs used outside the My Work gallery. Keys are referred to by scripts/build-gallery-html.py only as documentation; the markup on those pages is maintained by hand.",
-  "home_hero_wide": "cakes/chocolate-and-vanilla-cakes",
+  "home_hero_wide": "cakes/red-velvet-gold-botanical-cake",
   "home_hero_narrow": "cakes/floral-gold-birthday-cake",
   "home_carousel": [
    "cakes/pink-mint-sprinkle-cake",
