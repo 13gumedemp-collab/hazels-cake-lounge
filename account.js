@@ -22,7 +22,7 @@ let sentLogAll = false; // the log shows a first page until they ask for the res
 
 const safe = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pretty = (d) => d ? new Date(d + 'T00:00:00').toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Date to be confirmed';
-const statusLabel = (s) => ({ enquiry: 'Enquiry', quoted: 'Quoted', deposit_paid: 'Deposit paid', baking: 'Baking', ready: 'Ready', completed: 'Completed' }[s] || s || 'Enquiry');
+const statusLabel = (s) => ({ enquiry: 'Enquiry', quoted: 'Quoted', deposit_paid: 'Confirmed', baking: 'Baking', ready: 'Ready', completed: 'Completed' }[s] || s || 'Enquiry');
 const paymentLabel = (s) => ({ unpaid: 'Unpaid', deposit_paid: 'Deposit paid', paid_in_full: 'Paid in full' }[s] || 'Unpaid');
 
 // Everything the customer told me on the enquiry form, so the order card can
@@ -1068,7 +1068,9 @@ function renderAll() {
     const owing = owedOn(o);
     const pct = total ? Math.min(100, (paid / total) * 100).toFixed(0) : 0;
     const money = o.total_amount_zar == null
-      ? '<p class="ocard__money-note">I am still working out your quote. I will phone you to talk it through.</p>'
+      ? (o.status === 'quoted'
+        ? '<p class="ocard__money-note">Your quote is ready. I will be in touch with the price and how to confirm your order.</p>'
+        : '<p class="ocard__money-note">I am still working out your quote. I will phone you to talk it through.</p>')
       : `<div class="ocard__money">
            <p class="ocard__money-note">${rand(paid)} paid of ${rand(total)}${owing > 0 ? `, ${rand(owing)} left on your balance` : '. Settled, thank you'}</p>
            <span class="bar"><i style="width:${pct}%"></i></span>
