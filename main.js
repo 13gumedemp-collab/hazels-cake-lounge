@@ -549,12 +549,56 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
     const { data } = await getSessionClient().auth.getSession();
     return data.session?.access_token || SB_ANON;
   };
+  // The enquiry service explains refusals in plain language (for example the
+  // signed-in email rule or the hourly limit). Show that reason to the customer
+  // instead of a generic failure; keep the generic text for network problems.
+  const serverError = (out, fallback) => {
+    const error = new Error((out && out.error) || fallback);
+    error.fromServer = Boolean(out && typeof out.error === 'string' && out.error.trim());
+    return error;
+  };
+  const enquiryErrorText = (error, fallback) => (error && error.fromServer
+    ? error.message + ' If you need help, email hello@hazelscakelounge.co.za.'
+    : fallback);
+  // A signed-in customer's enquiry must use the account email, so fill it in
+  // and lock it, and offer the account name. Signed-out visitors type freely.
+  const ACCOUNT_EMAIL_NOTE = 'This is your account email. Sign out first if you want to use a different one.';
+  const fillEnquiryFromAccount = async (root) => {
+    if (!root) return;
+    let user = null;
+    try { user = (await getSessionClient().auth.getSession()).data.session?.user || null; } catch { user = null; }
+    let cached = null;
+    try { cached = JSON.parse(localStorage.getItem(ME_KEY) || 'null'); } catch { cached = null; }
+    const name = (cached?.user_id === user?.id && cached?.full_name) || sessionName(user);
+    root.querySelectorAll('[name="email"], [name="quick_email"]').forEach((el) => {
+      const field = el.closest('.field');
+      let note = field?.querySelector('.field__account-note');
+      if (user?.email) {
+        el.value = user.email;
+        el.readOnly = true;
+        el.setAttribute('aria-readonly', 'true');
+        if (field && !note) {
+          note = document.createElement('small');
+          note.className = 'field__account-note';
+          note.textContent = ACCOUNT_EMAIL_NOTE;
+          field.appendChild(note);
+        }
+      } else {
+        if (el.readOnly) { el.readOnly = false; el.removeAttribute('aria-readonly'); el.value = ''; }
+        note?.remove();
+      }
+    });
+    if (user && name) {
+      root.querySelectorAll('[name="full_name"], [name="quick_full_name"], [name="name"]').forEach((el) => { if (!el.value.trim()) el.value = name; });
+    }
+  };
   getSessionClient().auth.onAuthStateChange((_event, session) => {
     identityForSession(session);
   });
   void verifiedCachedIdentity();
 
   if (form) {
+    void fillEnquiryFromAccount(form);
     const esc = (s) => String(s).replace(/[&<>"']/g, (c) => (
       { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
     ));
@@ -632,7 +676,7 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
           body: JSON.stringify(payload),
         });
         const out = await res.json().catch(() => ({}));
-        if (!res.ok || out.status !== 'success') throw new Error(out.error || 'Request failed');
+        if (!res.ok || out.status !== 'success') throw serverError(out, 'Request failed');
 
         form.innerHTML =
           '<div class="form-success">' +
@@ -644,8 +688,8 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
         form.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
       } catch (err) {
         if (btn) { btn.disabled = false; btn.textContent = label; }
-        if (status) status.textContent =
-          'Something went wrong on my side. Please try again, or email me directly at hello@hazelscakelounge.co.za.';
+        if (status) status.textContent = enquiryErrorText(err,
+          'Something went wrong on my side. Please try again, or email me directly at hello@hazelscakelounge.co.za.');
       }
     });
   }
@@ -930,6 +974,7 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
           el.dispatchEvent(new Event('change', { bubbles: true }));
         });
       }
+      if (!submitted) void fillEnquiryFromAccount(overlay);
       document.documentElement.classList.add('enq-open');
       overlay.classList.add('is-open');
       overlay.setAttribute('aria-hidden', 'false');
@@ -1126,7 +1171,7 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
           method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_ANON, Authorization: 'Bearer ' + await browserAuthToken() }, body: JSON.stringify(payload),
         });
         const out = await res.json().catch(() => ({}));
-        if (!res.ok || out.status !== 'success') throw new Error(out.error || 'failed');
+        if (!res.ok || out.status !== 'success') throw serverError(out, 'failed');
         spin.hidden = true;
         btn.innerHTML = '<svg class="enq__check" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12l5 5L20 6"/></svg>';
         submitted = true;
@@ -1141,7 +1186,7 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
         setTimeout(hardClose, 8000);
       } catch (e) {
         spin.hidden = true; txt.style.opacity = '1'; btn.disabled = false;
-        err.textContent = 'Something went wrong on my side. Please try again, or email hello@hazelscakelounge.co.za.';
+        err.textContent = enquiryErrorText(e, 'Something went wrong on my side. Please try again, or email hello@hazelscakelounge.co.za.');
       } finally { customSubmitting = false; }
     });
 
@@ -1322,7 +1367,7 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
           method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_ANON, Authorization: 'Bearer ' + await browserAuthToken() }, body: JSON.stringify(payload),
         });
         const out = await res.json().catch(() => ({}));
-        if (!res.ok || out.status !== 'success') throw new Error(out.error || 'failed');
+        if (!res.ok || out.status !== 'success') throw serverError(out, 'failed');
         spin.hidden = true;
         btn.innerHTML = '<svg class="enq__check" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12l5 5L20 6"/></svg>';
         submitted = true;
@@ -1336,7 +1381,7 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
         spin.hidden = true; txt.style.opacity = '1'; btn.disabled = false;
         let error = $('.enq__err', quickStep);
         if (!error) { error = document.createElement('p'); error.className = 'field__error enq__err'; btn.parentElement.appendChild(error); }
-        error.textContent = 'Something went wrong on my side. Please try again, or email hello@hazelscakelounge.co.za.';
+        error.textContent = enquiryErrorText(e, 'Something went wrong on my side. Please try again, or email hello@hazelscakelounge.co.za.');
       } finally { quickSubmitting = false; }
     });
 

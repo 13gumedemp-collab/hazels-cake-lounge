@@ -315,8 +315,27 @@ async function setNewPassword(e) {
   if (error) { authStatus.textContent = friendly(error); return; }
   clearRecoveryState();
   showPanel('signin');
+  authStatus.textContent = '';
   const { data } = await supabase.auth.getSession();
   beginAccountLoad(data.session);
+  showSecurityNotice('#passwordResetStatus', 'Your new password is saved. Use it the next time you sign in.');
+}
+
+// Shows a short confirmation on the Sign in tab once the account has loaded, so
+// the customer can see that a password reset or email confirmation worked.
+function showSecurityNotice(selector, message) {
+  const show = () => {
+    showAccountTab('security');
+    const el = $(selector);
+    if (el) el.textContent = message;
+  };
+  if (!dashboard.hidden) { setTimeout(show, 600); return; }
+  const watch = new MutationObserver(() => {
+    if (dashboard.hidden) return;
+    watch.disconnect();
+    setTimeout(show, 600);
+  });
+  watch.observe(dashboard, { attributes: true, attributeFilter: ['hidden'] });
 }
 
 // Names the account after the customer, with the right possessive apostrophe.
@@ -2079,6 +2098,16 @@ const urlError = new URLSearchParams(location.hash.slice(1)).get('error_descript
 if (urlError) {
   authStatus.textContent = decodeURIComponent(urlError).replace(/\+/g, ' ');
   history.replaceState(null, '', location.pathname);
+}
+// With secure email change, the first confirmation link returns a message
+// instead of a session change. Tell the customer what is left to do.
+const urlMessage = new URLSearchParams(location.hash.slice(1)).get('message');
+if (urlMessage && !urlError) {
+  const text = /other email/i.test(urlMessage)
+    ? 'That confirmation worked. To finish, confirm the email sent to your other address. Your current sign-in email keeps working until then.'
+    : urlMessage.replace(/\+/g, ' ');
+  history.replaceState(null, '', location.pathname);
+  showSecurityNotice('#emailChangeStatus', text);
 }
 
 supabase.auth.onAuthStateChange((event, session) => {

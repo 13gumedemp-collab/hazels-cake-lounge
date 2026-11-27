@@ -2160,3 +2160,7 @@ select:autofill {
   box-shadow: 0 0 0 1000px var(--bg) inset;
   background-color: var(--bg);
 }
+
+/* Signed-in enquiries: the account email is filled in and locked. */
+.field__account-note { display: block; margin-top: .4rem; font-size: .78rem; line-height: 1.45; opacity: .75; }
+.field input[readonly] { opacity: .85; cursor: default; }
