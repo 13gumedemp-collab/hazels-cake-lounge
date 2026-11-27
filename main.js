@@ -6,6 +6,7 @@ import {
   escapeHtml, occasionBlockHtml,
 } from './occasions.js';
 import { createClient } from '@supabase/supabase-js';
+import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './storefront-config.js';
 
 (() => {
   'use strict';
@@ -511,12 +512,10 @@ import { createClient } from '@supabase/supabase-js';
   }
 
   // Supabase project (anon key is public by design; data is protected by RLS).
-  const SUPABASE_URL = 'https://qgzpoyyijafblzfiyhoc.supabase.co';
-  const SUPABASE_ANON_KEY = 'sb_publishable_gNm_CC5dBdLLa8q6-XLp3A_Wbsvtgcz';
   let sessionClient = null;
   const ME_KEY = 'hcl.me';
   const authOptions = { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } };
-  const getSessionClient = () => (sessionClient ||= createClient(SUPABASE_URL, SUPABASE_ANON_KEY, authOptions));
+  const getSessionClient = () => (sessionClient ||= createClient(SB_URL, SB_ANON, authOptions));
   const forgetCachedIdentity = () => {
     try { localStorage.removeItem(ME_KEY); } catch { /* private mode */ }
     window.hclSetAccountName?.('');
@@ -548,7 +547,7 @@ import { createClient } from '@supabase/supabase-js';
   };
   const browserAuthToken = async () => {
     const { data } = await getSessionClient().auth.getSession();
-    return data.session?.access_token || SUPABASE_ANON_KEY;
+    return data.session?.access_token || SB_ANON;
   };
   getSessionClient().auth.onAuthStateChange((_event, session) => {
     identityForSession(session);
@@ -623,11 +622,11 @@ import { createClient } from '@supabase/supabase-js';
       if (btn) { btn.disabled = true; btn.textContent = 'Sending...'; }
 
       try {
-        const res = await fetch(SUPABASE_URL + '/functions/v1/process-enquiry', {
+        const res = await fetch(SB_URL + '/functions/v1/process-enquiry', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'apikey': SUPABASE_ANON_KEY,
+            'apikey': SB_ANON,
             'Authorization': 'Bearer ' + await browserAuthToken(),
           },
           body: JSON.stringify(payload),
@@ -657,8 +656,6 @@ import { createClient } from '@supabase/supabase-js';
      preserving the loader and custom cursor automatically.
      ============================================================ */
   (function enquiryOverlay() {
-    const SB_URL = 'https://qgzpoyyijafblzfiyhoc.supabase.co';
-    const SB_ANON = 'sb_publishable_gNm_CC5dBdLLa8q6-XLp3A_Wbsvtgcz';
     const MAX_INSPIRATION_PHOTOS = 6;
     const MAX_QUICK_REFERENCE_PHOTOS = 3;
     const MAX_INSPIRATION_IMAGE_BYTES = 20 * 1024 * 1024;
@@ -956,16 +953,19 @@ import { createClient } from '@supabase/supabase-js';
     }
     // Closing mid-form offers a personal call back instead of just leaving.
     function attemptClose() {
-      if (!open || customSubmitting || quickSubmitting) return;
+      if (!open || customSubmitting || quickSubmitting || callbackSubmitting) return;
       if (started()) { exitPanel.hidden = false; const n = $('#enqCallNum', overlay); if (n) setTimeout(() => n.focus(), 60); }
       else hardClose();
     }
 
+    let callbackSubmitting = false;
     $('#enqClose', overlay).addEventListener('click', attemptClose);
     $$('[data-enq-close]', overlay).forEach((b) => b.addEventListener('click', attemptClose));
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) attemptClose(); });
-    $('#enqExitClose', overlay).addEventListener('click', hardClose);
+    const callbackClose = $('#enqExitClose', overlay);
+    callbackClose.addEventListener('click', hardClose);
     $('#enqCallMe', overlay).addEventListener('click', async () => {
+      if (callbackSubmitting) return;
       const numEl = $('#enqCallNum', overlay);
       const statusEl = $('#enqExitStatus', overlay);
       const consentEl = $('#enqCallConsent', overlay);
@@ -974,13 +974,37 @@ import { createClient } from '@supabase/supabase-js';
       const phone = numEl.value.trim();
       if (!phone) { statusEl.textContent = 'Pop your number in and I will be in touch.'; numEl.focus(); return; }
       if (consentEl && !consentEl.checked) { statusEl.textContent = 'Please tick the box so I know I may contact you.'; return; }
-      const btn = $('#enqCallMe', overlay); btn.disabled = true; btn.textContent = 'Sending...';
+      const btn = $('#enqCallMe', overlay);
+      const label = btn.textContent;
+      const fallback = 'I could not confirm your request. Please try again, or email hello@hazelscakelounge.co.za.';
+      statusEl.textContent = '';
+      callbackSubmitting = true;
+      btn.disabled = true;
+      callbackClose.disabled = true;
+      btn.textContent = 'Sending...';
       try {
-        await fetch(SB_URL + '/functions/v1/request-callback', {
+        const response = await fetch(SB_URL + '/functions/v1/request-callback', {
           method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB_ANON, Authorization: 'Bearer ' + SB_ANON },
           body: JSON.stringify({ phone: phone, name: quickMode ? val('quick_full_name') : val('full_name'), contact_method: method, contact_consent: true, occasion_for: val('occasion_for'), occasion_type: val('occasion_type'), occasion_date: quickMode ? val('quick_date') : val('occasion_date'), website: val('website') }),
         });
-      } catch (e) { /* best effort */ }
+        const result = await response.json().catch(() => null);
+        if (!response.ok || result?.status !== 'ok') {
+          statusEl.textContent = response.status === 400
+            ? 'Please check your phone number and tick the box so I may contact you.'
+            : response.status === 429
+              ? 'Please wait a little before trying again, or email hello@hazelscakelounge.co.za.'
+              : fallback;
+          return;
+        }
+      } catch {
+        statusEl.textContent = fallback;
+        return;
+      } finally {
+        callbackSubmitting = false;
+        btn.disabled = false;
+        callbackClose.disabled = false;
+        btn.textContent = label;
+      }
       const how = method === 'whatsapp' ? 'send you a WhatsApp message' : 'give you a call';
       $('.enq__exit-inner', overlay).innerHTML = '<h2 class="enq__title">Thank you.</h2><p class="enq__sub">I have your number and I will ' + how + ' personally to help finish your order.</p>';
       submitted = true;

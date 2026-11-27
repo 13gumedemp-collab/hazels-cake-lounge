@@ -1,7 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
+import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './storefront-config.js';
 
-const SB_URL = 'https://qgzpoyyijafblzfiyhoc.supabase.co';
-const SB_ANON = 'sb_publishable_gNm_CC5dBdLLa8q6-XLp3A_Wbsvtgcz';
 const supabase = createClient(SB_URL, SB_ANON);
 const STAR_PATH = 'M12 2.5l2.9 6.1 6.6.9-4.8 4.7 1.2 6.6L12 18.6 6.1 21.8l1.2-6.6L2.5 9.5l6.6-.9z';
 const WORDS = {
@@ -111,11 +110,14 @@ async function renderPublishedReviews() {
       headers: { 'Content-Type': 'application/json', apikey: SB_ANON, Authorization: `Bearer ${SB_ANON}` },
       body: '{}',
     });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || 'Could not load reviews.');
-    const reviews = Array.isArray(result.reviews) ? result.reviews : [];
+    const result = await response.json();
+    if (!response.ok || !Array.isArray(result?.reviews)) throw new Error('Could not load reviews.');
+    const reviews = result.reviews;
     wall.replaceChildren(...reviews.map(reviewCard));
-    if (empty) empty.hidden = reviews.length > 0;
+    if (empty) {
+      empty.textContent = 'No reviews yet. Yours could be the first.';
+      empty.hidden = reviews.length > 0;
+    }
     if (summary) {
       const average = reviews.length
         ? reviews.reduce((total, review) => total + Number(review.rating || 0), 0) / reviews.length
@@ -127,7 +129,7 @@ async function renderPublishedReviews() {
   } catch {
     if (empty) {
       empty.hidden = false;
-      empty.textContent = 'Community reviews will appear here once Hazel has approved them.';
+      empty.textContent = 'I could not load reviews right now. Please refresh the page to try again.';
     }
   }
 }

@@ -1797,10 +1797,12 @@ html.enq-open, body.enq-open { overflow: hidden; }
 
 /* exit-intent capture */
 .enq__exit { position: absolute; inset: 0; z-index: 3; background: var(--bg);
-  display: flex; align-items: center; justify-content: center;
+  display: flex; justify-content: center; overflow-y: auto;
   padding: clamp(1.5rem,6vw,3rem); }
-.enq__exit-inner { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 1.1rem; }
-.enq__exit-status { font-family: 'Jost', sans-serif; font-size: 0.8rem; color: var(--gold); min-height: 1em; }
+.enq__exit-inner { width: 100%; min-width: 0; max-width: 480px; margin-block: auto;
+  display: flex; flex-direction: column; gap: 1.1rem; }
+.enq__exit-status { font-family: 'Jost', sans-serif; font-size: 0.8rem; color: var(--gold);
+  min-height: 1em; overflow-wrap: anywhere; }
 
 /* Occasion Book: repeatable occasion blocks */
 #occBlocks { display: flex; flex-direction: column; }

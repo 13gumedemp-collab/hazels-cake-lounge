@@ -1,11 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
+import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './storefront-config.js';
 import {
   OCCASIONS, RELATIONSHIPS, OCCASION_OTHER, optionsHtml, repeatsByDefault, canonicalOccasion,
   isSelf, possessive, occasionTitle, personLabel, accentFor,
 } from './occasions.js';
 
-const SB_URL = 'https://qgzpoyyijafblzfiyhoc.supabase.co';
-const SB_ANON = 'sb_publishable_gNm_CC5dBdLLa8q6-XLp3A_Wbsvtgcz';
 const GOOGLE_CLIENT_ID = '732761854674-iu5290u4h316avdc4tcr298ooifmelim.apps.googleusercontent.com';
 const supabase = createClient(SB_URL, SB_ANON, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
