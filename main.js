@@ -558,7 +558,7 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
     return error;
   };
   const enquiryErrorText = (error, fallback) => (error && error.fromServer
-    ? error.message + ' If you need help, email hello@hazelscakelounge.co.za.'
+    ? error.message + ' If you need help, email hazelscakelounge@gmail.com.'
     : fallback);
   // A signed-in customer's enquiry must use the account email, so fill it in
   // and lock it, and offer the account name. Signed-out visitors type freely.
@@ -689,7 +689,7 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
       } catch (err) {
         if (btn) { btn.disabled = false; btn.textContent = label; }
         if (status) status.textContent = enquiryErrorText(err,
-          'Something went wrong on my side. Please try again, or email me directly at hello@hazelscakelounge.co.za.');
+          'Something went wrong on my side. Please try again, or email me directly at hazelscakelounge@gmail.com.');
       }
     });
   }
@@ -1021,7 +1021,7 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
       if (consentEl && !consentEl.checked) { statusEl.textContent = 'Please tick the box so I know I may contact you.'; return; }
       const btn = $('#enqCallMe', overlay);
       const label = btn.textContent;
-      const fallback = 'I could not confirm your request. Please try again, or email hello@hazelscakelounge.co.za.';
+      const fallback = 'I could not confirm your request. Please try again, or email hazelscakelounge@gmail.com.';
       statusEl.textContent = '';
       callbackSubmitting = true;
       btn.disabled = true;
@@ -1037,7 +1037,7 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
           statusEl.textContent = response.status === 400
             ? 'Please check your phone number and tick the box so I may contact you.'
             : response.status === 429
-              ? 'Please wait a little before trying again, or email hello@hazelscakelounge.co.za.'
+              ? 'Please wait a little before trying again, or email hazelscakelounge@gmail.com.'
               : fallback;
           return;
         }
@@ -1186,7 +1186,7 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
         setTimeout(hardClose, 8000);
       } catch (e) {
         spin.hidden = true; txt.style.opacity = '1'; btn.disabled = false;
-        err.textContent = enquiryErrorText(e, 'Something went wrong on my side. Please try again, or email hello@hazelscakelounge.co.za.');
+        err.textContent = enquiryErrorText(e, 'Something went wrong on my side. Please try again, or email hazelscakelounge@gmail.com.');
       } finally { customSubmitting = false; }
     });
 
@@ -1381,7 +1381,7 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
         spin.hidden = true; txt.style.opacity = '1'; btn.disabled = false;
         let error = $('.enq__err', quickStep);
         if (!error) { error = document.createElement('p'); error.className = 'field__error enq__err'; btn.parentElement.appendChild(error); }
-        error.textContent = enquiryErrorText(e, 'Something went wrong on my side. Please try again, or email hello@hazelscakelounge.co.za.');
+        error.textContent = enquiryErrorText(e, 'Something went wrong on my side. Please try again, or email hazelscakelounge@gmail.com.');
       } finally { quickSubmitting = false; }
     });
 
@@ -1930,7 +1930,7 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
             + '<p><a class="btn" href="/account?tab=dates">See your Occasion Book</a></p></div>';
         } else {
           if (btn) { btn.disabled = false; btn.textContent = label; }
-          addStatus.textContent = 'Something went wrong. Please try again, or email hello@hazelscakelounge.co.za.';
+          addStatus.textContent = 'Something went wrong. Please try again, or email hazelscakelounge@gmail.com.';
         }
       });
     }

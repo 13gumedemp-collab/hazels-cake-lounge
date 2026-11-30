@@ -2164,3 +2164,13 @@ select:autofill {
 /* Signed-in enquiries: the account email is filled in and locked. */
 .field__account-note { display: block; margin-top: .4rem; font-size: .78rem; line-height: 1.45; opacity: .75; }
 .field input[readonly] { opacity: .85; cursor: default; }
+
+/* ---------- Account messages, in place of browser pop-ups ---------- */
+.account-note { position: fixed; z-index: 400; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 1.25rem); transform: translateX(-50%); display: flex; align-items: center; gap: 0.75rem; width: max-content; max-width: min(34rem, calc(100vw - 2rem)); padding: 0.4rem 0.4rem 0.4rem 1.1rem; border: 1px solid rgba(212,175,55,0.5); border-radius: 14px; background: #14110d; color: var(--cream); box-shadow: 0 22px 55px rgba(0,0,0,0.6); font-size: 1rem; line-height: 1.45; }
+.account-note[hidden] { display: none; }
+.account-note button { flex: none; width: 44px; height: 44px; border: 0; background: none; color: var(--cream-soft); font-size: 1.4rem; line-height: 1; cursor: pointer; }
+.account-ask { position: fixed; inset: 0; z-index: 390; display: grid; place-items: center; padding: 1rem; background: rgba(5,4,3,0.75); }
+.account-ask > div { width: min(26rem, 100%); padding: 1.6rem; border: 1px solid rgba(212,175,55,0.4); border-radius: 18px; background: #14110d; color: var(--cream); }
+.account-ask > div > div { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.3rem; }
+.account-ask .btn { flex: 1 1 9rem; min-height: 46px; justify-content: center; text-align: center; }
+.account-note button:focus-visible, .account-ask .btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }

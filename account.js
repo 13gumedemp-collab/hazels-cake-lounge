@@ -10,6 +10,60 @@ const supabase = createClient(SB_URL, SB_ANON, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 });
 const $ = (s, root = document) => root.querySelector(s);
+
+// Short messages appear on the page and clear themselves, instead of the
+// browser's own pop-up boxes.
+let noteTimer;
+function say(message, isProblem = true) {
+  let note = document.querySelector('.account-note');
+  if (!note) {
+    note = document.createElement('div');
+    note.className = 'account-note';
+    note.innerHTML = '<span></span><button type="button" aria-label="Close message">×</button>';
+    note.querySelector('button').addEventListener('click', () => { note.hidden = true; });
+    document.body.append(note);
+  }
+  note.hidden = false;
+  note.setAttribute('role', isProblem ? 'alert' : 'status');
+  note.querySelector('span').textContent = message;
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => { note.hidden = true; }, isProblem ? 9000 : 5000);
+}
+// Asks once on the page. Resolves true only when the person says yes.
+function askFirst(question, yes) {
+  return new Promise((resolve) => {
+    const before = document.activeElement;
+    const box = document.createElement('div');
+    box.className = 'account-ask';
+    box.innerHTML = '<div role="alertdialog" aria-modal="true" aria-labelledby="accountAskText"><p id="accountAskText"></p><div><button type="button" class="btn btn--fill" data-yes></button><button type="button" class="btn btn--ghost" data-no>Keep it</button></div></div>';
+    box.querySelector('p').textContent = question;
+    box.querySelector('[data-yes]').textContent = yes;
+    const finish = (answer) => { document.removeEventListener('keydown', keys, true); box.remove(); before?.focus?.(); resolve(answer); };
+    const keys = (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finish(false); }
+      if (event.key === 'Tab') {
+        const buttons = [...box.querySelectorAll('button')];
+        event.preventDefault();
+        buttons[(buttons.indexOf(document.activeElement) + 1) % buttons.length].focus();
+      }
+    };
+    box.addEventListener('click', (event) => {
+      if (event.target === box || event.target.closest('[data-no]')) finish(false);
+      else if (event.target.closest('[data-yes]')) finish(true);
+    });
+    document.addEventListener('keydown', keys, true);
+    document.body.append(box);
+    box.querySelector('[data-no]').focus();
+  });
+}
+// Until someone gives a name, their record holds the start of their email. That
+// is not a name, so it is never used to greet them.
+function greetingName(person, email) {
+  if (person.first_name) return person.first_name;
+  const full = String(person.full_name || '').trim();
+  const fromEmail = String(email || '').split('@')[0].toLowerCase();
+  return !full || full.toLowerCase() === fromEmail || full.includes('@') ? '' : full.split(/s+/)[0];
+}
 const $$ = (s, root = document) => Array.from(root.querySelectorAll(s));
 const authBox = $('#accountAuth');
 const dashboard = $('#accountDashboard');
@@ -435,8 +489,9 @@ async function loadAccount(session, version) {
   occasions = datesRes.data || [];
   orders = ordersRes.data || [];
   doneChecking(); authBox.hidden = true; dashboard.hidden = false;
-  $('#accountName').textContent = customer.first_name || (customer.full_name || session.user.email).split(' ')[0];
-  setNavName(customer.first_name || customer.full_name);
+  const greeting = greetingName(customer, session.user.email);
+  $('#accountName').textContent = greeting || 'there';
+  setNavName(greeting);
   cacheMe(customer);
 
   // Chosen before the panels render. It used to sit after them, so any error in
@@ -827,7 +882,7 @@ async function moveOccasion(id, to) {
   if (error) {
     occ.occasion_date = from;
     renderAll();
-    alert(friendlyDateError(error, to).replace(/^I cannot save/, 'I cannot move that to'));
+    say(friendlyDateError(error, to).replace(/^I cannot save/, 'I cannot move that to'));
     return;
   }
   await refreshData();
@@ -1489,13 +1544,13 @@ async function sendReorder(e) {
   const date = String(new FormData(form).get('requested_date') || '');
   const note = String(new FormData(form).get('note') || '').trim();
   if (!date) return;
-  if (date < earliestDate()) { alert(`The earliest I can take is ${pretty(earliestDate())}, so there is time to bake.`); return; }
+  if (date < earliestDate()) { say(`The earliest I can take is ${pretty(earliestDate())}, so there is time to bake.`); return; }
   const btn = form.querySelector('button[type="submit"]');
   if (btn) { btn.disabled = true; btn.textContent = 'Sending...'; }
   const { error } = await supabase.rpc('request_reorder', { source_order_id: id, requested_date: date });
   if (error) {
     if (btn) { btn.disabled = false; btn.textContent = 'Send this enquiry'; }
-    alert(error.message);
+    say(error.message);
     return;
   }
   if (note) {
@@ -1507,14 +1562,14 @@ async function sendReorder(e) {
   }
   reorderFor = null;
   await refreshData();
-  alert('Your enquiry is with Hazel. She will confirm and quote by email.');
+  say('Your enquiry is with Hazel. She will confirm and quote by email.', false);
 }
 
 async function saveDate(e) {
   e.preventDefault();
   const id = e.currentTarget.dataset.saveDate;
   const f = new FormData(e.currentTarget);
-  if (editUploading > 0) { alert('Please wait for your pictures to finish uploading.'); return; }
+  if (editUploading > 0) { say('Please wait for your pictures to finish uploading.'); return; }
   const repeats = e.currentTarget.elements.recurring_yearly.checked;
   const patch = {
     person_name: [String(f.get('first_name') || '').trim(), String(f.get('last_name') || '').trim()].filter(Boolean).join(' '),
@@ -1533,7 +1588,7 @@ async function saveDate(e) {
   // day rule belongs to cake orders, not to remembering a birthday.
   if (!patch.person_name || !patch.occasion_date) return;
   const { error } = await supabase.from('circle_members').update(patch).eq('id', id);
-  if (error) { alert(error.message); return; }
+  if (error) { say(error.message); return; }
   editingDate = null;
   editPhotos = [];
   await refreshData();
@@ -1835,7 +1890,7 @@ async function deleteAccount(e) {
     },
   });
   if (error || !data?.deleted) {
-    status.textContent = 'I could not delete your account just now. Please email hello@hazelscakelounge.co.za and I will do it by hand.';
+    status.textContent = 'I could not delete your account just now. Please email hazelscakelounge@gmail.com and I will do it by hand.';
     return;
   }
   await supabase.auth.signOut({ scope: 'global' }).catch(() => {});
@@ -1882,15 +1937,15 @@ async function accountAction(e) {
   }
   if (e.target.closest('[data-edit-drop]')) { $('[data-edit-file]')?.click(); return; }
   const remove = e.target.closest('[data-delete-date]');
-  if (remove && confirm('Remove this saved date? Your reminders for it will stop.')) {
+  if (remove && await askFirst('Remove this saved date? Your reminders for it will stop.', 'Yes, remove it')) {
     const { error } = await supabase.from('circle_members').delete().eq('id', remove.dataset.deleteDate);
-    if (error) { alert(error.message); return; }
+    if (error) { say(error.message); return; }
     await refreshData();
   }
   const file = e.target.closest('[data-file]');
   if (file) {
     const { data, error } = await supabase.functions.invoke('customer-file', { body: { order_id: file.dataset.order, kind: file.dataset.file } });
-    if (error || !data?.url) alert('This file is not available yet.'); else window.open(data.url, '_blank', 'noopener');
+    if (error || !data?.url) say('This file is not available yet.'); else window.open(data.url, '_blank', 'noopener');
   }
 }
 
