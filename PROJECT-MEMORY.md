@@ -1789,7 +1789,7 @@ deprecation notice confirming this. The publish action is a Console-only, human 
   account without a name is no longer greeted with the start of its email address.
 - Admin (kept in a separate source copy, not yet merged here): Invoices section, branded
   dropdowns, working Settings edit, message context, emailed code for password changes.
-- OPEN, blocks release: on the new backend the five public functions still require a signed-in
-  token at the gateway, so visitors get 401 for enquiries, callbacks, saved dates and reviews.
-  supabase/config.toml already expects verify_jwt = false for them. Needs the owner's approval.
+- CORRECTION, 01/12/2026: the 401 errors for visitors were caused by a test build made with the
+  wrong public key, not by the backend. With the right key signed-out visitors are accepted.
+  Always check the key first: GET /auth/v1/settings with it must answer 200.
 - OPEN: the new backend has no scheduled jobs, so reminder emails would not send.
