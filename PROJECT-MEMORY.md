@@ -1780,3 +1780,16 @@ deprecation notice confirming this. The publish action is a Console-only, human 
   The live bucket remains private and retains its existing image only allowlist.
 - `node --check main.js`, `git diff --check` and `npm run build` all pass. No Vercel deployment
   was performed.
+
+### 30/11/2026 Contact email, account messages and release check (Claude)
+
+- Replaced the public contact address with hazelscakelounge@gmail.com on every public page.
+  The sending address on the Resend domain is unchanged, because it has no inbox.
+- Account page: messages and questions now stay on the page instead of browser pop-ups, and an
+  account without a name is no longer greeted with the start of its email address.
+- Admin (kept in a separate source copy, not yet merged here): Invoices section, branded
+  dropdowns, working Settings edit, message context, emailed code for password changes.
+- OPEN, blocks release: on the new backend the five public functions still require a signed-in
+  token at the gateway, so visitors get 401 for enquiries, callbacks, saved dates and reviews.
+  supabase/config.toml already expects verify_jwt = false for them. Needs the owner's approval.
+- OPEN: the new backend has no scheduled jobs, so reminder emails would not send.
