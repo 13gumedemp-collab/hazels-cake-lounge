@@ -1196,7 +1196,14 @@ html.theme-dark { --an-1: #b08a1e; --an-2: #4a90c2; --an-grid: rgba(244,236,221,
 .an { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; margin-top: 1.2rem; color: var(--b-text); }
 .an-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.8rem; max-width: 980px; }
 .an-hint, html.theme-dark .an-hint { color: var(--b-soft); font-size: 0.95rem; line-height: 1.5; }
-.an-title { margin-top: 1.2rem; font-size: 1.4rem; }
+.an-title { margin-top: 1.2rem; font-size: 1.4rem; scroll-margin-top: 92px; }
+.an-sub { margin-top: 0.4rem; font-size: 1.1rem; }
+.an-jump { display: flex; flex-wrap: wrap; gap: 0 1.6rem; border-bottom: 1px solid var(--b-line); }
+.an-jump button, html.theme-dark .an-jump button { min-height: 44px; color: var(--b-soft); font-size: 0.98rem; }
+.an-jump button:hover { color: var(--b-text); }
+.an-website { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; transition: opacity 0.2s ease; }
+.an-website.is-loading { opacity: 0.55; }
+.an-hint a { color: var(--b-gold); text-decoration: underline; text-underline-offset: 3px; }
 .an-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem; }
 @media (min-width: 1320px) { .an-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .an-flow { columns: 2 400px; column-gap: 1rem; }
@@ -1357,6 +1364,12 @@ html.theme-dark .inv-button { color: var(--b-on-gold); }
 .inv-check { display: flex; align-items: center; gap: 0.75rem; min-height: 46px; line-height: 1.4; }
 .inv-check input { flex: none; width: 24px; height: 24px; accent-color: var(--b-gold); }
 .inv-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.7rem; }
+.inv-find { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 200px); gap: 0.7rem; }
+.inv-state, html.theme-dark .inv-state { color: var(--b-soft); font-size: 0.95rem; font-weight: 600; }
+.inv-state.is-paid, html.theme-dark .inv-state.is-paid { color: var(--an-good); }
+.inv-state.is-unpaid, html.theme-dark .inv-state.is-unpaid { color: var(--b-gold); }
+.inv-state.is-late, html.theme-dark .inv-state.is-late { color: var(--b-bad); }
+@media (max-width: 520px) { .inv-find { grid-template-columns: minmax(0, 1fr); } }
 .inv-row__main { min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
 .inv-row.is-void { opacity: 0.72; }
 .inv-row .inv-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }

@@ -7,7 +7,8 @@ export interface OrderFact {
 }
 export interface CustomerFact { day: string; id: string; email: boolean; whatsapp: boolean; account: boolean }
 export interface DateFact { day: string; occasion: string; yearly: boolean }
-export interface InvoiceFact { day: string; status: string; total: number; paid: number }
+// first: paid when it was made. later: the rest, on the day it was marked as paid.
+export interface InvoiceFact { day: string; status: string; total: number; paid: number; first: number; later: number; paidOn: string; due: string }
 export interface SentFact { day: string; type: string; status: string; channel: string }
 export interface MessageFact { day: string; inbound: boolean }
 export interface ReviewFact { day: string; rating: number; qr: boolean }
@@ -150,6 +151,11 @@ export function summary(facts: Facts, range: Range) {
   const active = new Set(real.map((row) => row.customer).filter(Boolean));
   const repeat = [...active].filter((id) => (buyers.get(id) ?? 0) > 1).length;
   const invoices = inRange(facts.invoices, range).filter((row) => row.status !== "void");
+  const left = (row: InvoiceFact) => Math.max(0, row.total - row.paid);
+  const done = invoices.filter((row) => left(row) === 0);
+  const late = invoices.filter((row) => left(row) > 0 && row.due && row.due < facts.today);
+  const waits = facts.invoices.filter((row) => row.status !== "void" && row.paidOn && within(row.paidOn, range)).map((row) => Math.max(0, daysBetween(row.day, row.paidOn) - 1));
+  const came = facts.invoices.filter((row) => row.status !== "void").reduce((sum, row) => sum + (within(row.day, range) ? row.first : 0) + (within(row.paidOn, range) ? row.later : 0), 0) / 100;
   const emails = emailsOut(inRange(facts.sent, range));
   const bad = emails.filter(isProblem).length;
   const messages = inRange(facts.messages, range);
@@ -165,6 +171,8 @@ export function summary(facts: Facts, range: Range) {
     repeat: active.size ? (repeat / active.size) * 100 : null, buyers: active.size,
     dates: inRange(facts.dates, range).length, logins: inRange(facts.logins, range).length,
     invoices: invoices.length, invoiced: invoices.reduce((sum, row) => sum + row.total, 0) / 100, invoicedPaid: invoices.reduce((sum, row) => sum + row.paid, 0) / 100,
+    invoicesDone: done.length, invoicesOpen: invoices.length - done.length, invoicesLate: late.length, invoicedOwed: invoices.reduce((sum, row) => sum + left(row), 0) / 100, invoicedLate: late.reduce((sum, row) => sum + left(row), 0) / 100,
+    payments: came, daysToPay: waits.length ? waits.reduce((sum, days) => sum + days, 0) / waits.length : null,
     emails: emails.length, delivered: emails.length ? ((emails.length - bad) / emails.length) * 100 : null, problems: bad,
     received: messages.filter((row) => row.inbound).length, whatsapps: tasks.filter((row) => row.kind === "whatsapp").length, calls: tasks.filter((row) => row.kind === "call").length,
     reviews: reviews.length, rating: reviews.length ? reviews.reduce((sum, row) => sum + row.rating, 0) / reviews.length : null, qrReviews: reviews.filter((row) => row.qr).length,

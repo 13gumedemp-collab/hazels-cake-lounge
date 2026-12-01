@@ -254,6 +254,7 @@ async function initialise() {
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'I could not send your review just yet.');
+      window.hclVisit?.('Review sent');
       form.reset();
       selected = 0;
       paint(stars, 0);

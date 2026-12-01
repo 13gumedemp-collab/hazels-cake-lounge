@@ -23,8 +23,8 @@ const Chevron = ({ back }: { back?: boolean }) => <svg viewBox="0 0 8 14" width=
 
 // The one calendar used across the workspace, in place of the browser's own. A
 // sheet from the bottom on a phone, beside the field everywhere else.
-export default function BrandDate({ label, value, onChange, min, field, invalid, describedBy, clearable = false }: {
-  label: string; value: string; onChange: (value: string) => void; min?: string; field?: string; invalid?: boolean; describedBy?: string; clearable?: boolean;
+export default function BrandDate({ label, value, onChange, min, max, field, invalid, describedBy, clearable = false }: {
+  label: string; value: string; onChange: (value: string) => void; min?: string; max?: string; field?: string; invalid?: boolean; describedBy?: string; clearable?: boolean;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -35,13 +35,15 @@ export default function BrandDate({ label, value, onChange, min, field, invalid,
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  const off = (key: string) => Boolean(min && isKey(min) && key < min);
+  const off = (key: string) => Boolean((min && isKey(min) && key < min) || (max && isKey(max) && key > max));
+  // The nearest day to this one that may be chosen.
+  const near = (key: string) => (min && isKey(min) && key < min ? min : max && isKey(max) && key > max ? max : key);
   const year = Number(month.slice(0, 4)), index = Number(month.slice(5, 7)) - 1;
-  const monthOff = (y: number, m: number) => off(toKey(new Date(y, m + 1, 0)));
+  const monthOff = (y: number, m: number) => off(near(toKey(new Date(y, m, 1)))) || toKey(new Date(y, m + 1, 0)) < (min && isKey(min) ? min : "0") || toKey(new Date(y, m, 1)) > (max && isKey(max) ? max : "9");
 
   function show() {
     const start = isKey(value) ? value : today();
-    const from = off(start) ? (min as string) : start;
+    const from = near(start);
     setMonth(from.slice(0, 7)); setActive(from); setChoosing(false); setOpen(true);
   }
   function hide(refocus = true) {
@@ -52,7 +54,7 @@ export default function BrandDate({ label, value, onChange, min, field, invalid,
   function step(months: number) {
     const next = toKey(new Date(year, index + months, 1));
     setMonth(next.slice(0, 7));
-    setActive(off(next) ? (min as string) : next);
+    setActive(near(next));
   }
 
   useLayoutEffect(() => {
@@ -119,7 +121,7 @@ export default function BrandDate({ label, value, onChange, min, field, invalid,
     if (!move) return;
     event.preventDefault();
     const to = move();
-    const next = off(to) ? (min as string) : to;
+    const next = near(to);
     setActive(next); setMonth(next.slice(0, 7));
   }
 
@@ -149,20 +151,20 @@ export default function BrandDate({ label, value, onChange, min, field, invalid,
                 {choosing ? "Choose a month" : `${MONTHS[index]} ${year}`}
                 <svg viewBox="0 0 14 8" width="11" height="7" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M1 1l6 6 6-6" /></svg>
               </button>
-              {!choosing && <button type="button" className="bdate__nav" aria-label="Next month" onClick={() => step(1)}><Chevron /></button>}
+              {!choosing && <button type="button" className="bdate__nav" aria-label="Next month" disabled={monthOff(year, index + 1)} onClick={() => step(1)}><Chevron /></button>}
             </div>
             {choosing ? (
               <>
                 <div className="bdate__head">
                   <button type="button" className="bdate__nav" aria-label="Previous year" disabled={off(`${year - 1}-12-31`)} onClick={() => setMonth(`${year - 1}-${pad(index + 1)}`)}><Chevron back /></button>
                   <strong>{year}</strong>
-                  <button type="button" className="bdate__nav" aria-label="Next year" onClick={() => setMonth(`${year + 1}-${pad(index + 1)}`)}><Chevron /></button>
+                  <button type="button" className="bdate__nav" aria-label="Next year" disabled={Boolean(max && isKey(max) && `${year + 1}-01-01` > max)} onClick={() => setMonth(`${year + 1}-${pad(index + 1)}`)}><Chevron /></button>
                 </div>
                 <div className="bdate__months">
                   {MONTHS.map((name, at) => (
                     <button key={name} type="button" aria-label={`${name} ${year}`} className={at === index ? "is-active" : ""} disabled={monthOff(year, at)} onClick={() => {
                       const first = `${year}-${pad(at + 1)}-01`;
-                      setMonth(first.slice(0, 7)); setActive(off(first) ? (min as string) : first); setChoosing(false);
+                      setMonth(first.slice(0, 7)); setActive(near(first)); setChoosing(false);
                     }}>{name.slice(0, 3)}</button>
                   ))}
                 </div>

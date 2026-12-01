@@ -6,6 +6,7 @@ import {
   escapeHtml, occasionBlockHtml,
 } from './occasions.js';
 import { enhanceDates } from './brand-fields.js';
+import './visits.js';
 import { createClient } from '@supabase/supabase-js';
 import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './storefront-config.js';
 
@@ -995,6 +996,7 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
         });
       }
       if (!submitted) void fillEnquiryFromAccount(overlay);
+      window.hclVisit?.('Enquiry form opened');
       document.documentElement.classList.add('enq-open');
       overlay.classList.add('is-open');
       overlay.setAttribute('aria-hidden', 'false');
@@ -1073,6 +1075,7 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
       const how = method === 'whatsapp' ? 'send you a WhatsApp message' : 'give you a call';
       $('.enq__exit-inner', overlay).innerHTML = '<h2 class="enq__title">Thank you.</h2><p class="enq__sub">I have your number and I will ' + how + ' personally to help finish your order.</p>';
       submitted = true;
+      window.hclVisit?.('Call or WhatsApp requested');
       setTimeout(hardClose, 3500);
     });
 
@@ -1195,6 +1198,7 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
         spin.hidden = true;
         btn.innerHTML = '<svg class="enq__check" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12l5 5L20 6"/></svg>';
         submitted = true;
+        window.hclVisit?.('Enquiry sent');
         Array.from(thumbs.children).forEach(releaseThumbPreview);
         const raw = out.celebration_label || ((out.person_name || 'your') + "'s " + (out.occasion_type || 'celebration'));
         const cap = raw.charAt(0).toUpperCase() + raw.slice(1);
@@ -1391,6 +1395,7 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
         spin.hidden = true;
         btn.innerHTML = '<svg class="enq__check" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12l5 5L20 6"/></svg>';
         submitted = true;
+        window.hclVisit?.('Enquiry sent');
         Array.from(quickThumbs.children).forEach(releaseThumbPreview);
         setTimeout(() => {
           stage.innerHTML = '<div class="enq__success"><h2 class="enq__title">You are in good hands, ' + esc(out.first_name) + '.</h2><p class="enq__sub">I have received your ' + esc(product.toLowerCase()) + ' enquiry. Expect a personal reply from me within two days.</p><span class="enq__success-line"></span><small class="enq__close-note">I look forward to talking soon.</small></div>';
@@ -1936,6 +1941,7 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
           }
         } catch (err) { /* the recovery message below gives the customer a safe next step */ }
         if (added) {
+          window.hclVisit?.('Date saved');
           // Never move someone's date silently. Say which one moved and why.
           const prettyDay = (s) => new Date(s + 'T00:00:00').toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric' });
           const rolledNote = rolled.length

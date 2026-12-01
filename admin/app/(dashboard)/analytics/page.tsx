@@ -24,7 +24,7 @@ async function readFacts(): Promise<Facts> {
     readAll(sb, "orders", "id, customer_id, cake_flavour, status, created_at, completed_at, occasion_date, delivery_or_collection, total_amount_zar, amount_paid_zar, member:circle_members ( occasion_type )", "id"),
     readAll(sb, "customers", "id, created_at, email_consent, whatsapp_consent, auth_user_id", "id"),
     readAll(sb, "circle_members", "id, created_at, occasion_type, recurring_yearly", "id"),
-    readAll(sb, "invoices", "id, issue_date, status, total_cents, amount_paid_cents", "id"),
+    readAll(sb, "invoices", "id, issue_date, due_date, status, total_cents, amount_paid_cents, paid_before_cents, paid_on", "id"),
     readAll(sb, "reminder_log", "id, sent_at, reminder_type, status, channel", "id"),
     readAll(sb, "email_messages", "id, created_at, direction", "id"),
     readAll(sb, "community_reviews", "id, created_at, rating, source, status", "id"),
@@ -42,7 +42,10 @@ async function readFacts(): Promise<Facts> {
     })),
     customers: customers.map((row) => ({ day: sastDay(row.created_at), id: row.id, email: Boolean(row.email_consent), whatsapp: Boolean(row.whatsapp_consent), account: Boolean(row.auth_user_id) })),
     dates: dates.map((row) => ({ day: sastDay(row.created_at), occasion: row.occasion_type ?? "", yearly: Boolean(row.recurring_yearly) })),
-    invoices: invoices.map((row) => ({ day: row.issue_date ?? "", status: row.status, total: Number(row.total_cents || 0), paid: Number(row.amount_paid_cents || 0) })),
+    invoices: invoices.map((row) => {
+      const paid = Number(row.amount_paid_cents || 0), first = row.paid_before_cents == null ? paid : Number(row.paid_before_cents);
+      return { day: row.issue_date ?? "", status: row.status, total: Number(row.total_cents || 0), paid, first, later: paid - first, paidOn: row.paid_on ?? "", due: row.due_date ?? "" };
+    }),
     sent: sent.map((row) => ({ day: sastDay(row.sent_at), type: row.reminder_type ?? "", status: row.status ?? "", channel: row.channel ?? "" })),
     messages: messages.map((row) => ({ day: sastDay(row.created_at), inbound: row.direction === "inbound" })),
     reviews: reviews.filter((row) => row.status !== "rejected").map((row) => ({ day: sastDay(row.created_at), rating: Number(row.rating), qr: row.source === "pamphlet_qr" })),

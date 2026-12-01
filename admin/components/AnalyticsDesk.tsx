@@ -1,78 +1,19 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Bars, Change, Tile, whole } from "@/components/AnalyticsParts";
 import BrandDate from "@/components/BrandDate";
 import BrandSelect from "@/components/BrandSelect";
 import LineChart from "@/components/LineChart";
+import WebsiteFigures from "@/components/WebsiteFigures";
 import {
   PERIODS, STATUS_LABELS, WEEKDAYS, allowedGrains, bucketsFor, countBy, emailsOut, firstDay, grainFor, inRange, isDay, isProblem, prettyDay,
   previousRange, rangeFor, running, shift, summary, tally, typeName, weekdayOf, type Facts, type Grain, type PeriodKey, type Range,
 } from "@/lib/analytics";
 
-// Grouped by hand, so the server and every browser write it the same way.
-const whole = (value: number) => String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
 const money = (value: number) => `R ${whole(value)}`;
 const shortMoney = (value: number) => (value >= 1e6 ? `R ${+(value / 1e6).toFixed(1)}M` : value >= 1e4 ? `R ${+(value / 1e3).toFixed(1)}K` : `R ${whole(value)}`);
 const percent = (value: number | null) => (value === null ? "None yet" : `${Math.round(value)}%`);
 const GRAINS: Record<Grain, string> = { day: "Day", week: "Week", month: "Month" };
-
-interface Row { label: string; value: number }
-function Bars({ title, note, rows, format = whole, none }: { title: string; note?: string; rows: Row[]; format?: (value: number) => string; none: string }) {
-  const max = Math.max(1, ...rows.map((row) => row.value));
-  const all = rows.reduce((sum, row) => sum + row.value, 0);
-  return (
-    <section className="surface-card an-card">
-      <header className="an-card__head"><div><h3>{title}</h3>{note && <p>{note}</p>}</div></header>
-      {all === 0 ? <p className="an-hint">{none}</p> : (
-        <ul className="an-bars">
-          {rows.map((row) => (
-            <li key={row.label} title={`${row.label}: ${format(row.value)} (${Math.round((row.value / all) * 100)}%)`}>
-              <p><span>{row.label}</span><strong>{format(row.value)}<small>{Math.round((row.value / all) * 100)}%</small></strong></p>
-              <i aria-hidden="true">{row.value > 0 && <b style={{ width: `${(row.value / max) * 100}%` }} />}</i>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-// The change against the period before. Money owed and bounced emails are the
-// other way round: less is better.
-function Change({ now, before, lessIsBetter, points }: { now: number | null; before: number | null | undefined; lessIsBetter?: boolean; points?: boolean }) {
-  if (before === undefined || before === null || now === null) return null;
-  const by = points ? now - before : before === 0 ? (now === 0 ? 0 : null) : ((now - before) / before) * 100;
-  const amount = by === null ? "Up from none" : Math.round(by) === 0 ? "No change" : `${by > 0 ? "Up" : "Down"} ${Math.abs(Math.round(by))}${points ? " points" : "%"}`;
-  const up = by === null || Math.round(by) > 0, flat = by !== null && Math.round(by) === 0;
-  return <em className={flat ? "" : up !== Boolean(lessIsBetter) ? "is-good" : "is-bad"}>{flat ? "" : up ? "▲ " : "▼ "}{amount}</em>;
-}
-// Counts from the last number to the new one. The words around it stay put.
-function Counting({ text }: { text: string }) {
-  const found = /[\d\u00a0]*\d(?:\.\d)?/.exec(text)?.[0] ?? "";
-  const to = Number(found.replace(/\u00a0/g, ""));
-  const [shown, setShown] = useState(to);
-  const from = useRef(0);
-  useEffect(() => {
-    if (!found || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setShown(to); from.current = to; return; }
-    const start = from.current, began = performance.now();
-    let frame = 0;
-    const tick = (time: number) => {
-      const part = Math.min(1, (time - began) / 800);
-      const value = start + (to - start) * (1 - (1 - part) ** 3);
-      from.current = value;
-      setShown(part === 1 ? to : value);
-      if (part < 1) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [found, to]);
-  if (!found) return <>{text}</>;
-  const now = shown === to ? found : whole(shown);
-  return <><span aria-hidden="true">{text.replace(found, now)}</span><span className="sr-only">{text}</span></>;
-}
-
-function Tile({ label, value, change, note }: { label: string; value: string; change?: React.ReactNode; note?: string }) {
-  return <article className="surface-card an-tile"><h3>{label}</h3><strong><Counting text={value} /></strong>{change}{note && <small>{note}</small>}</article>;
-}
 
 export default function AnalyticsDesk({ facts }: { facts: Facts }) {
   const first = useMemo(() => firstDay(facts), [facts]);
@@ -80,6 +21,7 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
   const [custom, setCustom] = useState<Range>({ from: shift(facts.today, -29), to: facts.today });
   const [grain, setGrain] = useState<Grain | "auto">("auto");
   const [occasion, setOccasion] = useState("");
+  const [siteDays, setSiteDays] = useState<{ day: string; visitors: number; views: number }[]>([]);
 
   // The choice is kept in the address, so a refresh or a saved link shows the same thing.
   useEffect(() => {
@@ -117,6 +59,9 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
   const orders = inRange(scoped.orders, range);
   const kept = scoped.orders.filter((row) => row.status !== "cancelled");
   const emails = emailsOut(scoped.sent);
+  const billed = facts.invoices.filter((row) => row.status !== "void");
+  const atOnce = tally(billed, buckets, (row) => row.day, (row) => row.first / 100), after = tally(billed, buckets, (row) => row.paidOn, (row) => row.later / 100);
+  const received = atOnce.map((value, index) => value + after[index]);
   const upcoming = scoped.orders.filter((row) => row.event >= facts.today && row.status !== "cancelled" && row.status !== "completed");
   const collect = countBy(orders.map((row) => (/deliver/i.test(row.collect) ? "Delivery" : /collect/i.test(row.collect) ? "Collection" : "Not chosen yet")));
   const days = WEEKDAYS.map((label) => ({ label, value: orders.filter((row) => row.event && weekdayOf(row.event) === label).length }));
@@ -129,10 +74,11 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
     const columns: [string, number[]][] = [
       ["New orders", tally(scoped.orders, buckets, (row) => row.day)], ["Cakes completed", tally(scoped.orders, buckets, (row) => row.done)],
       ["Order value (R)", tally(kept, buckets, (row) => row.day, (row) => row.total ?? 0)], ["Paid (R)", tally(kept, buckets, (row) => row.day, (row) => row.paid)],
-      ["Invoiced (R)", tally(facts.invoices.filter((row) => row.status !== "void"), buckets, (row) => row.day, (row) => row.total / 100)],
+      ["Invoiced (R)", tally(billed, buckets, (row) => row.day, (row) => row.total / 100)], ["Invoice payments (R)", received],
       ["New customers", tally(facts.customers, buckets, (row) => row.day)], ["Dates saved", tally(scoped.dates, buckets, (row) => row.day)],
       ["Emails sent", tally(emails, buckets, (row) => row.day)], ["Emails not delivered", tally(emails.filter(isProblem), buckets, (row) => row.day)],
       ["Messages received", tally(facts.messages.filter((row) => row.inbound), buckets, (row) => row.day)], ["Reviews", tally(facts.reviews, buckets, (row) => row.day)],
+      ["Website visitors", tally(siteDays, buckets, (row) => row.day, (row) => row.visitors)], ["Website pages opened", tally(siteDays, buckets, (row) => row.day, (row) => row.views)],
     ];
     const text = [line(["From", "To", ...columns.map(([name]) => name)]), ...buckets.map((bucket, index) => line([bucket.from, bucket.to, ...columns.map(([, values]) => +values[index].toFixed(2))]))].join("\r\n");
     const url = URL.createObjectURL(new Blob([`﻿${text}`], { type: "application/octet-stream" }));
@@ -157,7 +103,11 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
       </div>
       <p className="an-hint" role="status">{prettyDay(range.from)} to {prettyDay(range.to)}{against ? `, compared with ${against}` : ""}{occasion ? `. Orders and saved dates: ${occasion} only.` : ""}</p>
 
-      <h2 className="an-title">Orders</h2>
+      <nav className="an-jump" aria-label="Parts of this page">{[["orders", "Orders"], ["website", "Website"], ["money", "Money"], ["customers", "Customers"], ["messages", "Messages"]].map(([id, label]) => (
+        <button key={id} type="button" onClick={() => document.getElementById(`an-${id}`)?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}>{label}</button>
+      ))}</nav>
+
+      <h2 className="an-title" id="an-orders">Orders</h2>
       <div className="an-tiles">
         <Tile label="New orders" value={whole(now.orders)} change={<Change now={now.orders} before={then?.orders} />} />
         <Tile label="Confirmed" value={whole(now.confirmed)} change={<Change now={now.confirmed} before={then?.confirmed} />} />
@@ -175,21 +125,35 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
         <Bars title="Delivery or collection" rows={collect} none="No orders in this period." />
       </div>
 
-      <h2 className="an-title">Money</h2>
+      <h2 className="an-title" id="an-website">Website</h2>
+      <WebsiteFigures range={range} before={before} buckets={buckets} onDays={setSiteDays} />
+
+      <h2 className="an-title" id="an-money">Money</h2>
       <div className="an-tiles">
         <Tile label="Order value" value={money(now.value)} change={<Change now={now.value} before={then?.value} />} note="Orders placed in this period" />
         <Tile label="Paid" value={money(now.paid)} change={<Change now={now.paid} before={then?.paid} />} note="Towards those orders" />
         <Tile label="Still to be paid" value={money(now.owed)} change={<Change now={now.owed} before={then?.owed} lessIsBetter />} note="On those orders" />
         <Tile label="Average order" value={now.average === null ? "None yet" : money(now.average)} change={<Change now={now.average} before={then?.average} />} />
-        <Tile label="Invoices" value={whole(now.invoices)} change={<Change now={now.invoices} before={then?.invoices} />} note="Void invoices left out" />
-        <Tile label="Invoiced" value={money(now.invoiced)} change={<Change now={now.invoiced} before={then?.invoiced} />} note={`${money(now.invoicedPaid)} marked as paid`} />
+      </div>
+      <h3 className="an-sub">Invoices</h3>
+      <div className="an-tiles">
+        <Tile label="Invoices made" value={whole(now.invoices)} change={<Change now={now.invoices} before={then?.invoices} />} note="Void invoices left out" />
+        <Tile label="Invoiced" value={money(now.invoiced)} change={<Change now={now.invoiced} before={then?.invoiced} />} />
+        <Tile label="Payments received" value={money(now.payments)} change={<Change now={now.payments} before={then?.payments} />} note="On any invoice, by the day it was paid" />
+        <Tile label="Paid invoices" value={`${whole(now.invoicesDone)} of ${whole(now.invoices)}`} note="Made in this period" />
+        <Tile label="Still to be paid" value={money(now.invoicedOwed)} change={<Change now={now.invoicedOwed} before={then?.invoicedOwed} lessIsBetter />} note={now.invoicesLate ? `${money(now.invoicedLate)} overdue on ${whole(now.invoicesLate)} ${now.invoicesLate === 1 ? "invoice" : "invoices"}` : "Nothing overdue"} />
+        <Tile label="Days until paid" value={now.daysToPay === null ? "None yet" : whole(now.daysToPay)} change={<Change now={now.daysToPay} before={then?.daysToPay} lessIsBetter />} note="On average, from the invoice date" />
       </div>
       <div className="an-grid">
         <LineChart title="Order value over time" note="By the day the order was placed" buckets={buckets} series={[{ name: "Order value", slot: 1, values: tally(kept, buckets, (row) => row.day, (row) => row.total ?? 0) }, { name: "Paid", slot: 2, values: tally(kept, buckets, (row) => row.day, (row) => row.paid) }]} format={money} axis={shortMoney} />
-        <LineChart title="Invoices over time" note="By invoice date" buckets={buckets} series={[{ name: "Invoiced", slot: 1, values: tally(facts.invoices.filter((row) => row.status !== "void"), buckets, (row) => row.day, (row) => row.total / 100) }]} format={money} axis={shortMoney} />
+        <LineChart title="Invoices over time" note="Invoiced by invoice date, paid by the day it was paid" buckets={buckets} series={[{ name: "Invoiced", slot: 1, values: tally(billed, buckets, (row) => row.day, (row) => row.total / 100) }, { name: "Paid", slot: 2, values: received }]} format={money} axis={shortMoney} />
+      </div>
+      <div className="an-flow">
+        <Bars title="Invoices made" note="By what has been paid" rows={now.invoices ? [{ label: "Paid", value: now.invoicesDone }, { label: "Not paid yet", value: now.invoicesOpen - now.invoicesLate }, { label: "Overdue", value: now.invoicesLate }] : []} none="No invoices in this period." />
+        <Bars title="Invoice amounts" note="Paid and still to be paid" rows={now.invoices ? [{ label: "Paid", value: now.invoicedPaid }, { label: "Not paid yet", value: now.invoicedOwed - now.invoicedLate }, { label: "Overdue", value: now.invoicedLate }] : []} format={money} none="No invoices in this period." />
       </div>
 
-      <h2 className="an-title">Customers</h2>
+      <h2 className="an-title" id="an-customers">Customers</h2>
       <div className="an-tiles">
         <Tile label="New customers" value={whole(now.customers)} change={<Change now={now.customers} before={then?.customers} />} />
         <Tile label="All customers" value={whole(now.customersTotal)} note={`By ${prettyDay(range.to)}`} />
@@ -217,7 +181,7 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
         </section>
       </div>
 
-      <h2 className="an-title">Messages</h2>
+      <h2 className="an-title" id="an-messages">Messages</h2>
       <div className="an-tiles">
         <Tile label="Emails sent" value={whole(now.emails)} change={<Change now={now.emails} before={then?.emails} />} />
         <Tile label="Delivered" value={percent(now.delivered)} change={<Change now={now.delivered} before={then?.delivered} points />} />

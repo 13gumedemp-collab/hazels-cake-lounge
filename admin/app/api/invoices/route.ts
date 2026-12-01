@@ -39,6 +39,7 @@ export async function POST(req: NextRequest) {
     const { data, error } = await sb.from("invoices").insert({
       ...value, request_id: requestId, seller, vat_rate: vatRate,
       subtotal_cents: totals.subtotal_cents, vat_cents: totals.vat_cents, total_cents: totals.total_cents,
+      ...(totals.balance_cents === 0 ? { paid_on: value.issue_date } : {}),
     }).select("id, sequence").single();
     if (error?.code === "23505") {
       const raced = await already();

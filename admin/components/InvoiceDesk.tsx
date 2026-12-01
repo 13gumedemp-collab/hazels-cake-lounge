@@ -15,7 +15,7 @@ import { PRICE_GROUPS } from "@/lib/priceGuide";
 import { saveFile } from "@/lib/saveFile";
 
 export interface InvoiceRow {
-  id: string; number: string; status: "issued" | "void"; bill_to_name: string; issue_date: string; total_cents: number; balance_cents: number;
+  id: string; number: string; status: "issued" | "void"; bill_to_name: string; issue_date: string; total_cents: number; balance_cents: number; due_date: string; paid_on: string;
 }
 export interface InvoiceOrder {
   id: string; customer_id: string; customer_name: string; customer_email: string; customer_phone: string; delivery_address: string;
@@ -28,6 +28,8 @@ type View = "new" | "preview" | "saved" | "setup";
 const PRICE_OPTIONS: BrandOption[] = PRICE_GROUPS.flatMap((group) => group.items.map((entry) => ({
   value: `${entry.item}|${entry.size}`, label: `${entry.item}, ${entry.size}`, hint: formatRand(toCents(entry.price) ?? 0), group: group.title,
 })));
+type Show = "all" | "unpaid" | "paid" | "void";
+const SHOW: { value: Show; label: string }[] = [{ value: "all", label: "All invoices" }, { value: "unpaid", label: "Not paid" }, { value: "paid", label: "Paid" }, { value: "void", label: "Void" }];
 const TABS: { view: View; label: string }[] = [{ view: "new", label: "New invoice" }, { view: "saved", label: "Saved invoices" }, { view: "setup", label: "Set-up" }];
 const NEW_CUSTOMER = "new";
 
@@ -72,6 +74,10 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
   // What was just done here, shown at once while the list is read again.
   const [added, setAdded] = useState<InvoiceRow[]>([]);
   const [voided, setVoided] = useState<string[]>([]);
+  const [payments, setPayments] = useState<Record<string, { balance_cents: number; paid_on: string }>>({});
+  const [paying, setPaying] = useState("");
+  const [paidDay, setPaidDay] = useState("");
+  const [show, setShow] = useState<Show>("all");
   const [search, setSearch] = useState("");
   const [voiding, setVoiding] = useState("");
   const [listNote, setListNote] = useState("");
@@ -236,7 +242,7 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
         const { value, totals } = parsed;
         setAdded((list) => [{
           id: result.id, number: result.number, status: "issued", bill_to_name: value.bill_to_name, issue_date: value.issue_date,
-          total_cents: totals.total_cents, balance_cents: totals.balance_cents,
+          total_cents: totals.total_cents, balance_cents: totals.balance_cents, due_date: value.due_date ?? "", paid_on: totals.balance_cents ? "" : value.issue_date,
         }, ...list]);
       }
       setSaved({ id: result.id, number: result.number, already: result.already_created, warnings: [] });
@@ -275,6 +281,22 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
     finally { setBusy(""); }
   }
 
+  async function markPaid(row: InvoiceRow, paid: boolean) {
+    setBusy(`paid-${row.id}`); setListNote("");
+    try {
+      const response = await fetch(`/api/invoices/${row.id}/paid`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(paid ? { paid, on: paidDay } : { paid }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) { setListNote(result.error || "The invoice was not changed."); return; }
+      setPayments((all) => ({ ...all, [row.id]: { balance_cents: row.total_cents - result.amount_paid_cents, paid_on: result.paid_on ?? "" } }));
+      setPaying("");
+      setListNote(paid ? `${row.number} is marked as paid.` : `${row.number} is no longer marked as paid.`);
+      router.refresh();
+    } catch { setListNote("The invoice was not changed. Check your connection and try again."); }
+    finally { setBusy(""); }
+  }
+
   const order = orders.find((entry) => entry.id === form.order_id);
   const dueChoices: BrandOption[] = [
     { value: "", label: "No due date" }, { value: dayFromNow(0), label: "Today" },
@@ -287,8 +309,16 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
   const typing = customer === NEW_CUSTOMER || editCustomer;
   const term = search.trim().toLowerCase();
   const list = [...added.filter((row) => !invoices.some((entry) => entry.id === row.id)), ...invoices]
-    .map((row) => (voided.includes(row.id) ? { ...row, status: "void" as const } : row));
-  const shown = term ? list.filter((row) => `${row.number} ${row.bill_to_name}`.toLowerCase().includes(term)) : list;
+    .map((row) => ({ ...row, ...(payments[row.id] ?? {}), ...(voided.includes(row.id) ? { status: "void" as const } : {}) }));
+  const kind = (row: InvoiceRow): Show => (row.status === "void" ? "void" : row.balance_cents ? "unpaid" : "paid");
+  const shown = list.filter((row) => (show === "all" || kind(row) === show) && (!term || `${row.number} ${row.bill_to_name}`.toLowerCase().includes(term)));
+  const owing = list.filter((row) => kind(row) === "unpaid");
+  const late = owing.filter((row) => row.due_date && row.due_date < dayFromNow(0));
+  const sum = (rows: InvoiceRow[]) => formatRand(rows.reduce((total, row) => total + row.balance_cents, 0));
+  const many = (rows: InvoiceRow[]) => `${rows.length} ${rows.length === 1 ? "invoice" : "invoices"}`;
+  const state = (row: InvoiceRow) => (row.status === "void" ? "Void"
+    : row.balance_cents === 0 ? (row.paid_on ? `Paid on ${prettyInvoiceDate(row.paid_on)}` : "Paid")
+      : `${formatRand(row.balance_cents)} ${row.due_date && row.due_date < dayFromNow(0) ? `overdue since ${prettyInvoiceDate(row.due_date)}` : "to be paid"}`);
 
   if (view === "preview" && !("error" in parsed)) {
     return (
@@ -340,21 +370,37 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
                 {saved.warnings.map((warning) => <p key={warning} className="inv-problem">{warning}</p>)}
               </section>
             )}
+            <p className="inv-hint">{owing.length ? `${sum(owing)} still to be paid on ${many(owing)}.${late.length ? ` ${sum(late)} of that is overdue.` : ""}` : list.length ? "Every invoice is paid." : ""}</p>
+            <div className="inv-find">
             <label className="inv-field"><span className="sr-only">Find by number or customer</span><input type="search" placeholder="Find by number or customer" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+            <BrandSelect label="Show" searchable={false} value={show} options={SHOW} onChange={(value) => setShow(value as Show)} />
+            </div>
             {listNote && <p role="status" className="inv-note">{listNote}</p>}
-            {shown.length === 0 ? <p className="inv-hint">{list.length ? "No invoices match that search." : "No invoices yet. The first one you save will appear here."}</p> : (
+            {shown.length === 0 ? <p className="inv-hint">{list.length ? "No invoices to show here." : "No invoices yet. The first one you save will appear here."}</p> : (
               <ul className="inv-list">
                 {shown.map((row) => (
                   <li key={row.id} className={`surface-card inv-row ${row.status === "void" ? "is-void" : ""}`}>
                     <div className="inv-row__main">
                       <p><strong>{row.number}</strong> {row.bill_to_name}</p>
-                      <p className="inv-hint">{prettyInvoiceDate(row.issue_date)} · {formatRand(row.total_cents)}{row.status === "void" ? " · Void" : row.balance_cents ? ` · ${formatRand(row.balance_cents)} due` : " · Paid"}</p>
+                      <p className="inv-hint">{prettyInvoiceDate(row.issue_date)} · {formatRand(row.total_cents)}</p>
+                      <p className={`inv-state is-${kind(row)} ${late.some((entry) => entry.id === row.id) ? "is-late" : ""}`}>{state(row)}</p>
                     </div>
                     <div className="inv-actions">
+                      {kind(row) === "unpaid" && <button type="button" className="inv-button" aria-label={`Mark ${row.number} as paid`} disabled={busy === `paid-${row.id}`} onClick={() => { setPaidDay(dayFromNow(0)); setVoiding(""); setPaying(paying === row.id ? "" : row.id); }}>Mark as paid</button>}
+                      {kind(row) === "paid" && <button type="button" className="inv-button inv-button--quiet" aria-label={`${row.number} is not paid`} disabled={busy === `paid-${row.id}`} onClick={() => markPaid(row, false)}>Not paid</button>}
                       <button type="button" className="inv-button inv-button--quiet" aria-label={`Download ${row.number}`} disabled={busy === `pdf-${row.id}`} onClick={async () => { setBusy(`pdf-${row.id}`); setListNote(await downloadInvoice(row.id, row.number)); setBusy(""); }}>Download</button>
                       <button type="button" className="inv-button inv-button--quiet" aria-label={`Copy ${row.number}`} disabled={busy === `copy-${row.id}`} onClick={() => copyInvoice(row)}>Copy</button>
-                      {row.status === "issued" && <button type="button" className="inv-button inv-button--quiet" aria-label={`Void ${row.number}`} onClick={() => setVoiding(voiding === row.id ? "" : row.id)}>Void</button>}
+                      {row.status === "issued" && <button type="button" className="inv-button inv-button--quiet" aria-label={`Void ${row.number}`} onClick={() => { setPaying(""); setVoiding(voiding === row.id ? "" : row.id); }}>Void</button>}
                     </div>
+                    {paying === row.id && (
+                      <div role="group" aria-label={`Mark ${row.number} as paid`} className="inv-confirm">
+                        <div className="inv-field"><span>Paid on</span><BrandDate label="Paid on" value={paidDay} max={dayFromNow(0)} onChange={setPaidDay} /></div>
+                        <div className="inv-actions">
+                          <button type="button" className="inv-button" disabled={busy === `paid-${row.id}` || !paidDay} onClick={() => markPaid(row, true)}>{busy === `paid-${row.id}` ? "Saving..." : "Yes, it is paid"}</button>
+                          <button type="button" className="inv-button inv-button--quiet" onClick={() => setPaying("")}>Cancel</button>
+                        </div>
+                      </div>
+                    )}
                     {voiding === row.id && (
                       <div role="group" aria-label={`Void ${row.number}?`} className="inv-confirm">
                         <p>Void {row.number}? It stays in the list, marked Void. This cannot be undone.</p>

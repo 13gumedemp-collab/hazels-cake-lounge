@@ -23,7 +23,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const startOrderId = typeof order === "string" && UUID.test(order) ? order : "";
   const sb = supabaseAdmin();
   const [invoiceResult, orderResult, customerResult, templateResult, startResult, context] = await Promise.all([
-    sb.from("invoices").select("id, sequence, status, bill_to_name, issue_date, total_cents, amount_paid_cents").order("sequence", { ascending: false }).limit(200),
+    sb.from("invoices").select("id, sequence, status, bill_to_name, issue_date, due_date, total_cents, amount_paid_cents, paid_on").order("sequence", { ascending: false }).limit(200),
     sb.from("orders").select(ORDER_FIELDS).order("created_at", { ascending: false }).limit(200),
     sb.from("customers").select("id, full_name, email, whatsapp_number").order("full_name").limit(1000),
     sb.from("app_settings").select("key, value").like("key", "invoice_%"),
@@ -33,7 +33,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
 
   const invoices: InvoiceRow[] = (invoiceResult.data ?? []).map((row: any) => ({
     id: row.id, number: invoiceNumber(row.sequence), status: row.status, bill_to_name: row.bill_to_name, issue_date: row.issue_date,
-    total_cents: row.total_cents, balance_cents: row.total_cents - row.amount_paid_cents,
+    total_cents: row.total_cents, balance_cents: row.total_cents - row.amount_paid_cents, due_date: row.due_date ?? "", paid_on: row.paid_on ?? "",
   }));
   const orders = (orderResult.data ?? []).map(toOrder);
   // An older order opened from the board may be outside the latest 200.

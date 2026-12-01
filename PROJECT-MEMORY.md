@@ -1862,3 +1862,21 @@ deprecation notice confirming this. The publish action is a Console-only, human 
   email from October 2026, sent by the old system, has the old address, which still forwards.
 - Analytics: the lines draw themselves, the bars grow and the numbers count. Nothing moves when a
   device asks for reduced motion.
+- The inbox is the whole screen on a computer: no page heading, frame or page scroll. Drop-down
+  lists follow the keyboard only; following the mouse pulled them back while being scrolled.
+
+### 01/12/2026 Website visits and paid invoices (Claude, approved by the owner)
+
+- `0029_site_visits.sql` (applied): anonymous page openings, time and presses. The only way in is
+  `record_visit`, which checks everything and never answers. Only the Command Centre can read, through
+  `site_report`. No name, email, IP address or account is kept, and rows are removed after two years.
+- `visits.js` sends them from the live addresses only. It is silent for robots, browsers that ask not
+  to be tracked, and any device opened once with `?count=off` (`?count=on` brings it back). Presses
+  are named from a fixed list, never from words on the screen. Forms report real successes with
+  `window.hclVisit`.
+- Analytics has a Website section: visitors, visits, time, pages, presses, sources, steps to an
+  enquiry. Flyers can use `/reviews?source=pamphlet_qr` and `?source=qr` to be counted apart.
+- The privacy policy describes the counts. Its effective date is now 1 December 2026.
+- `0030_invoice_payments.sql` (applied): `paid_on` and `paid_before_cents`. Invoices can be marked as
+  paid on a day and taken back exactly. It sends nothing and does not change the order. Analytics shows
+  payments received, paid, unpaid, overdue and days until paid.
