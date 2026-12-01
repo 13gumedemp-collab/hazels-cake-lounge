@@ -104,81 +104,61 @@
     </section>
 
     <section class="account-dashboard" id="accountDashboard" hidden>
-      <div class="account-welcome">
-        <div><p class="page-hero__eyebrow">Your Cake Calendar</p><h1>Welcome, <span id="accountName">there</span>.</h1></div>
-      </div>
+      <div class="account-welcome"><h1>Welcome, <span id="accountName">there</span>.</h1></div>
       <div class="account-tabs-wrap">
         <nav class="account-tabs" aria-label="Account sections">
-          <button class="is-active" data-account-tab="overview">Overview</button>
-          <button data-account-tab="calendar">Calendar</button>
-          <button data-account-tab="orders">Orders</button>
-          <button data-account-tab="payments">Payments</button>
-          <button data-account-tab="dates">Occasion Book</button>
-          <button data-account-tab="profile">Your details</button>
-          <button data-account-tab="notifications">Notifications</button>
-          <button data-account-tab="security">Sign in</button>
+          <button type="button" class="is-active" data-account-tab="overview">Overview</button>
+          <button type="button" data-account-tab="dates">Dates</button>
+          <button type="button" data-account-tab="orders">Orders</button>
+          <button type="button" data-account-tab="account">Account</button>
         </nav>
-        <!-- Shown only while the strip has more to reach, so a narrow screen
-             does not read the visible tabs as the whole set. -->
-        <span class="account-tabs-hint" aria-hidden="true">&rsaquo;</span>
       </div>
 
       <div class="account-panel is-active" data-account-panel="overview">
-        <div class="account-section-head"><div><span>At a glance</span><h2>Overview</h2></div></div>
         <div id="overviewNext"></div>
-        <div class="ovgrid" id="overviewStats"></div>
+        <div class="ovlist" id="overviewStats"></div>
         <div class="ovactions">
-          <button class="ovaction" type="button" data-enquire>
-            <b>Order a cake</b>
-            <span>Tell me what you need and when. I will phone you to talk it through, then send a quote.</span>
-          </button>
-          <a class="ovaction" href="/save-date">
-            <b>Save a date</b>
-            <span>A birthday or anniversary you would rather not forget. Free, nothing booked, and I remind you in good time.</span>
-          </a>
-          <button class="ovaction" type="button" data-goto-tab="payments">
-            <b>Your payments</b>
-            <span>What each cake costs, what you have paid, and your invoices and receipts.</span>
-          </button>
+          <button class="btn btn--solid" type="button" data-enquire>Order a cake</button>
+          <a class="btn" href="/save-date">Save a date</a>
         </div>
       </div>
 
-      <div class="account-panel" data-account-panel="calendar">
-        <div class="account-section-head"><div><span>Dates and cakes</span><h2>Your calendar</h2></div></div>
+      <div class="account-panel" data-account-panel="dates">
         <div class="calwrap">
-          <div class="account-calendar" id="accountCalendar"></div>
-          <aside class="calside" id="calSide"></aside>
+          <div>
+            <div class="account-calendar" id="accountCalendar"></div>
+            <div class="calside" id="calSide"></div>
+          </div>
+          <section aria-labelledby="occasionBookTitle">
+            <div class="account-section-head"><h2 id="occasionBookTitle">Occasion Book</h2><a class="btn" href="/save-date">Add a date</a></div>
+            <p class="account-intro">I email you a month, two weeks and a week before each date. Nothing is booked.</p>
+            <div id="accountDates"></div>
+          </section>
         </div>
       </div>
+
       <div class="account-panel" data-account-panel="orders">
-        <div class="account-section-head"><div><span>Cakes</span><h2>Your orders</h2></div></div>
-        <p class="account-intro">Cakes you have asked me to make. Each one shows where it is up to in my kitchen and what is still to pay. Once a cake is done you can order it again in one tap.</p>
+        <div class="account-section-head"><h2>Your orders</h2></div>
+        <div id="paymentsSummary"></div>
         <nav class="subtabs" aria-label="Which orders to show">
           <button class="is-active" type="button" data-order-tab="current">Current <span id="currentCount"></span></button>
-          <button type="button" data-order-tab="history">History <span id="historyCount"></span></button>
+          <button type="button" data-order-tab="history">Past <span id="historyCount"></span></button>
         </nav>
-        <div class="account-list" id="accountOrders"></div>
+        <div id="accountOrders"></div>
       </div>
 
-      <div class="account-panel" data-account-panel="payments">
-        <div class="account-section-head"><div><span>Money</span><h2>Payments</h2></div></div>
-        <p class="account-intro">What each cake costs, what you have paid and where your balance stands. We agree payment on the phone when we talk your cake through, so nothing here is a demand and nothing is ever charged through this site. Your invoices and receipts are here too.</p>
-        <div id="paymentsSummary"></div>
-        <div class="account-list" id="paymentsList"></div>
-      </div>
-      <div class="account-panel" data-account-panel="dates">
-        <div class="account-section-head"><div><span>Reminders</span><h2>Your Occasion Book</h2></div><a class="btn" href="/save-date">Add a date</a></div>
-        <p class="account-intro">Occasions you have asked me to remember. Nothing is booked and nothing is owed. I will email you before each one, in good time to order a cake if you want one.</p>
-        <div class="account-list" id="accountDates"></div>
-      </div>
-      <div class="account-panel" data-account-panel="profile">
-        <div class="account-section-head"><div><span>South Africa</span><h2>Your details</h2></div></div>
-        <form class="account-profile" id="accountProfile" method="post">
+      <div class="account-panel" data-account-panel="account">
+        <div class="account-section-head"><h2>Your account</h2></div>
+        <div class="accs">
+          <details class="acc" data-account-section="profile">
+            <summary>Your details</summary>
+            <div class="acc__body">
+              <form class="account-profile" id="accountProfile" method="post">
           <section class="account-profile-photo" aria-labelledby="profilePhotoTitle">
             <div class="account-profile-photo__avatar" id="profileImagePreview"><span id="profileImageInitials" aria-hidden="true"></span><img id="profileImage" alt="Your profile photo" hidden /></div>
             <div>
               <span class="field__label" id="profilePhotoTitle">Profile photo <em class="field__opt">(optional)</em></span>
-              <p>Kept private on your account. You decide separately when it appears with a Community review.</p>
+              <p>Private, unless you choose to show it with a review.</p>
               <label class="account-profile-photo__choose" for="profileImageInput" data-cursor="link"><input type="file" id="profileImageInput" accept="image/jpeg,image/png,image/webp" />Choose a profile photo</label>
               <button type="button" class="account-profile-photo__remove" id="removeProfileImage" hidden>Remove photo</button>
               <p class="form__status" id="profileImageStatus" role="status"></p>
@@ -197,16 +177,15 @@
             </label>
             <label class="field"><span>Postal code</span><input name="postal_code" inputmode="numeric" /></label>
           </div>
-          <p class="account-fineprint account-fineprint--left">Your address is used to deliver your cake, and your number to reach you about an order. Nothing is shared or sold. See the <a href="/privacy">privacy policy</a>.</p>
+          <p class="account-fineprint account-fineprint--left">Used only to deliver your cake and reach you about it. <a href="/privacy">Privacy policy</a>.</p>
           <button class="btn btn--solid" type="submit">Save details</button><p class="form__status" id="profileStatus"></p>
         </form>
-      </div>
-
-      <div class="account-panel" data-account-panel="notifications">
-        <div class="account-section-head"><div><span>How I reach you</span><h2>Notifications</h2></div></div>
-        <p class="account-intro">Every way I might contact you, in one place. Ticking a box is your consent to be contacted that way about your saved dates and your orders. Leave them all unticked and I will only ever email you about a cake you have actually ordered.</p>
-
-        <form class="prefs-form" id="accountPrefs" method="post">
+            </div>
+          </details>
+          <details class="acc" data-account-section="notifications">
+            <summary>Notifications</summary>
+            <div class="acc__body">
+              <form class="prefs-form" id="accountPrefs" method="post">
           <p class="prefs-state" id="prefsAgreed"></p>
 
           <div class="prefs-grid">
@@ -215,7 +194,7 @@
               <span class="pref__box" aria-hidden="true"></span>
               <span class="pref__copy">
                 <strong>Email reminders</strong>
-                <em>One month, two weeks and one week before every date in your Occasion Book, sent to <b id="prefsEmail">your email address</b>. Every one has an unsubscribe link.</em>
+                <em>A month, two weeks and a week before each saved date, to <b id="prefsEmail">your email address</b>.</em>
               </span>
             </label>
 
@@ -224,7 +203,7 @@
               <span class="pref__box" aria-hidden="true"></span>
               <span class="pref__copy">
                 <strong>WhatsApp messages</strong>
-                <em>The same reminders on WhatsApp, to the number saved in Your details. Covered by the <a href="/messaging-terms">messaging terms</a>.</em>
+                <em>The same reminders, to the number in Your details. <a href="/messaging-terms">Messaging terms</a>.</em>
               </span>
             </label>
 
@@ -232,36 +211,35 @@
               <span class="pref__box pref__box--fixed" aria-hidden="true"></span>
               <span class="pref__copy">
                 <strong>A phone call <em class="pref__always">always on</em></strong>
-                <em>I will phone you about a cake you have ordered or a date you have asked me to remember, to confirm a detail or agree a time. This is part of making your cake rather than something I market to you, so it is not a choice you can switch off. I will not phone you about anything else.</em>
+                <em>Only about a cake you ordered or a date you saved. It is part of making your cake, so it stays on.</em>
               </span>
             </div>
           </div>
 
           <p class="prefs-note" id="prefsNeedsNumber" hidden>WhatsApp and phone calls need a number. Add one under <button type="button" class="linkish" data-goto-tab="profile">Your details</button> and save it.</p>
 
-          <p class="account-fineprint account-fineprint--left">Whatever you decide here, I will always email you about a cake you have actually ordered. That one is not marketing, it is your order. You can change any of this whenever you like. It is covered by the <a href="/privacy">privacy policy</a>.</p>
+          <p class="account-fineprint account-fineprint--left">I always email you about a cake you have ordered. Ticking a box is your consent, and you can change it any time. <a href="/privacy">Privacy policy</a>.</p>
 
           <button class="btn btn--solid" type="submit">Save notifications</button>
           <p class="form__status" id="prefsStatus" role="status"></p>
         </form>
-
-        <div class="secblock">
-          <h3 class="secblock__title">What I have sent you</h3>
-          <p class="secblock__hint">Every reminder, confirmation and invoice I have sent to your account, newest first. If you were expecting something and it is not here, it was never sent and you should tell me.</p>
-          <div class="sentlog" id="sentLog"></div>
-          <button class="btn btn--ghost" type="button" id="sentLogMore" hidden>Show more</button>
-        </div>
-      </div>
-
-      <div class="account-panel" data-account-panel="security">
-        <div class="account-section-head"><div><span>Sign in</span><h2>Sign in and security</h2></div></div>
-        <p class="account-intro">Manage how you sign in. Keep using your current email until your new address is confirmed.</p>
-
-        <div class="secblock">
-          <h3 class="secblock__title">Email address</h3>
-          <p class="secblock__hint" id="signInMethod"></p>
-          <p class="secblock__hint" id="currentEmailAddress"></p>
-          <form id="emailChangeForm" class="account-security__form" method="post">
+            </div>
+          </details>
+          <details class="acc" data-account-section="sent">
+            <summary>Messages I have sent you</summary>
+            <div class="acc__body">
+              <div class="sentlog" id="sentLog"></div>
+              <button class="btn btn--ghost" type="button" id="sentLogMore" hidden>Show more</button>
+            </div>
+          </details>
+          <details class="acc" data-account-section="security">
+            <summary>Email and password</summary>
+            <div class="acc__body">
+              <div class="secblock">
+                <h3 class="secblock__title">Email address</h3>
+                <p class="secblock__hint" id="signInMethod"></p>
+                <p class="secblock__hint" id="currentEmailAddress"></p>
+                <form id="emailChangeForm" class="account-security__form" method="post">
             <label class="field"><span>New email address</span><input type="email" name="new_email" autocomplete="email" required /></label>
             <button class="btn" type="submit">Send confirmation</button>
           </form>
@@ -282,32 +260,29 @@
             <p class="secblock__hint">If your email has a confirmation link, you can use it instead. If you cannot access an inbox or a code expires, <a href="/contact">contact Hazel</a> or start a new request.</p>
           </div>
           <p class="form__status" id="emailChangeStatus" role="status" aria-live="polite" aria-atomic="true"></p>
-        </div>
-
-        <div class="secblock">
-          <h3 class="secblock__title">Reset password</h3>
-          <p class="secblock__hint">For your protection, passwords are changed only from a secure link sent to your email address.</p>
-          <p class="account-fineprint account-fineprint--left">I will email a secure link to this account&apos;s address so you can choose a new password.</p>
-          <button class="btn btn--ghost" type="button" id="passwordResetLink">Email me a password reset link</button>
-          <p class="form__status" id="passwordResetStatus" role="status"></p>
-        </div>
-
-        <div class="secblock">
-          <h3 class="secblock__title">Where you are signed in</h3>
-          <p class="secblock__hint">Signing in on a phone, a laptop and a tablet leaves three sessions running, and each one stays signed in until it is ended. If you have used a shared or borrowed device, end them all.</p>
-          <dl class="sessinfo" id="sessionInfo"></dl>
-          <button class="btn" type="button" id="signOutEverywhere">Sign out everywhere</button>
-        </div>
-
-        <p class="form__status" id="securityStatus" role="status"></p>
-        <button class="btn btn--ghost account-signout" id="signOut" type="button">Sign out on this device</button>
-
-        <div class="danger">
-          <h3 class="danger__title">Delete your account</h3>
-          <p class="danger__body">This removes your account, your saved dates and your contact details, and it cannot be undone. Cakes you have already ordered stay on my books without your name on them, because I am required to keep sales records for five years. You will stop receiving everything, straight away.</p>
-          <button class="btn btn--danger" type="button" id="deleteAccountStart">Delete your account</button>
-
-          <form class="danger__confirm" id="deleteAccountForm" method="post" hidden>
+              </div>
+              <div class="secblock">
+                <h3 class="secblock__title">Password</h3>
+                <p class="secblock__hint">I will email you a secure link to choose a new one.</p>
+                <button class="btn btn--ghost" type="button" id="passwordResetLink">Email me a password reset link</button>
+                <p class="form__status" id="passwordResetStatus" role="status"></p>
+              </div>
+            </div>
+          </details>
+          <details class="acc" data-account-section="devices">
+            <summary>Where you are signed in</summary>
+            <div class="acc__body">
+              <dl class="sessinfo" id="sessionInfo"></dl>
+              <p class="secblock__hint">Used a shared or borrowed device? End every session at once.</p>
+              <button class="btn" type="button" id="signOutEverywhere">Sign out everywhere</button>
+            </div>
+          </details>
+          <details class="acc" data-account-section="delete">
+            <summary>Delete your account</summary>
+            <div class="acc__body">
+              <p class="danger__body">This removes your account, saved dates and contact details, and cannot be undone. Cakes you have ordered stay on my books without your name, because I must keep sales records for five years.</p>
+              <button class="btn btn--danger" type="button" id="deleteAccountStart">Delete your account</button>
+              <form class="danger__confirm" id="deleteAccountForm" method="post" hidden>
             <fieldset class="delete-survey">
               <legend>Before you go, would you like to tell me why? <em>(optional)</em></legend>
               <label class="delete-survey__option"><input type="radio" name="delete_reason" value="I only needed an account for one order" /> I only needed an account for one order</label>
@@ -324,7 +299,11 @@
             </div>
             <p class="form__status" id="deleteStatus" role="status"></p>
           </form>
+            </div>
+          </details>
         </div>
+        <p class="form__status" id="securityStatus" role="status"></p>
+        <button class="account-signout" id="signOut" type="button">Sign out on this device</button>
       </div>
     </section>
   </main>

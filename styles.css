@@ -28,6 +28,22 @@
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
+/* Browsers draw buttons and fields in Arial unless told otherwise. */
+button, input, select, textarea, optgroup { font-family: inherit; }
+
+/* Scroll bars in the site's own colours, on the page and inside every list. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(212,175,55,0.34); border: 3px solid transparent; border-radius: 10px;
+  background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: rgba(212,175,55,0.62); }
+/* Firefox has its own two properties. Chrome would let them replace the rules
+   above, so they are only for browsers without those. */
+@supports not selector(::-webkit-scrollbar) {
+  html { scrollbar-color: rgba(212,175,55,0.45) transparent; }
+  * { scrollbar-width: thin; }
+}
+
 /* Any author display rule beats the user agent [hidden] rule, so a component
    styled display:flex or display:grid stays on screen even when hidden is set.
    State it once, globally, rather than remembering it per component. */
@@ -507,6 +523,59 @@ section { position: relative; }
 @media (max-width: 600px) { .form__row { grid-template-columns: 1fr; } }
 .field input[type="date"] { color-scheme: dark; }
 
+/* ----------  Date picker  ----------
+   Drawn by brand-fields.js over the real field, which stays underneath so forms
+   still read it. The calendar on the account page shares this look. */
+.cdate { position: relative; width: 100%; }
+.field .cdate__native { position: absolute; inset: auto 0 0 0; height: 100%; opacity: 0; pointer-events: none; }
+.cdate__trigger { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 44px;
+  padding: 0.6rem 0; border: 0; border-bottom: 1px solid rgba(244,236,221,0.22); background: transparent; color: var(--cream);
+  font-size: 1rem; font-weight: 300; text-align: left; cursor: pointer; transition: border-color 0.4s var(--ease); }
+.cdate__trigger:focus, .cdate.is-open .cdate__trigger { outline: none; border-color: var(--gold); }
+.cdate__icon { flex: none; display: inline-flex; color: var(--gold); }
+.field.has-error .cdate__trigger { border-color: #e7a17a; }
+
+.dp { position: fixed; z-index: 2200; width: min(330px, calc(100vw - 24px)); padding: 0.9rem 1rem 0.7rem;
+  border: 1px solid var(--line); border-radius: 12px; background: #14110d; color: var(--cream);
+  box-shadow: 0 26px 55px -18px rgba(0,0,0,0.85); opacity: 0; }
+.dp.is-in { opacity: 1; transition: opacity 0.22s var(--ease); }
+.dp--sheet { left: 0; right: 0; bottom: 0; width: 100%; padding: 1rem max(1rem, var(--safe-right)) max(0.9rem, var(--safe-bottom)) max(1rem, var(--safe-left));
+  border-width: 1px 0 0; border-radius: 20px 20px 0 0; }
+.dp--sheet > * { max-width: 400px; margin-inline: auto; }
+.dp__backdrop { position: fixed; inset: 0; z-index: 2190; background: rgba(5,4,3,0.62); touch-action: none; }
+.dp__head, .cal__head { position: relative; display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-bottom: 0.4rem; }
+.dp__title, .cal__month { display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; min-height: 44px; margin-inline: auto; padding: 0 0.6rem;
+  border: 0; background: none; color: var(--cream); font-family: 'Fraunces', serif; font-size: 1.25rem; font-weight: 400; cursor: pointer; }
+.dp__title svg, .cal__month svg { flex: none; color: var(--gold); transition: transform 0.3s var(--ease); }
+.dp__title[aria-expanded="true"] svg, .cal__month[aria-expanded="true"] svg { transform: rotate(180deg); }
+.dp__nav, .cal__nav { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none;
+  color: var(--gold); cursor: pointer; transition: background 0.3s var(--ease); }
+.dp__nav:hover:not(:disabled), .cal__nav:hover { background: rgba(212,175,55,0.1); }
+.dp__nav:disabled { opacity: 0.25; cursor: default; }
+.dp__grid, .cal__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.dp__dow, .cal__dow { padding: 0.2rem 0 0.5rem; color: var(--muted); font-size: 0.8rem; text-align: center; line-height: 1.2; }
+.dp__day, .cal__day { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 1; padding: 0;
+  border: 1px solid transparent; border-radius: 50%; background: none; color: var(--cream-soft); font-size: 1rem; font-weight: 300; line-height: 1; cursor: pointer;
+  transition: border-color 0.3s var(--ease), color 0.3s var(--ease), background 0.3s var(--ease); }
+.dp__day:hover:not(:disabled), .cal__day:hover { border-color: rgba(212,175,55,0.4); color: var(--cream); }
+.dp__day.is-today, .cal__day.is-today { border-color: rgba(244,236,221,0.4); color: var(--cream); }
+.dp__day.is-chosen { border-color: var(--gold); background: var(--gold); color: #0b0a08; font-weight: 500; }
+.dp__day:disabled { color: rgba(244,236,221,0.2); cursor: default; }
+.dp__years, .calpick__years { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
+.dp__years b, .calpick__years b { color: var(--cream); font-family: 'Fraunces', serif; font-size: 1.15rem; font-weight: 400; }
+.dp__months, .calpick__months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.3rem; }
+.dp__months button, .calpick__months button { min-height: 44px; border: 1px solid transparent; border-radius: 8px; background: none;
+  color: var(--cream-soft); font-size: 1rem; font-weight: 300; cursor: pointer; transition: border-color 0.25s var(--ease), color 0.25s var(--ease); }
+.dp__months button:hover:not(:disabled), .calpick__months button:hover { border-color: rgba(212,175,55,0.4); color: var(--cream); }
+.dp__months button.is-active, .calpick__months button.is-active { border-color: var(--line); background: rgba(212,175,55,0.12); color: var(--gold); }
+.dp__months button:disabled { color: rgba(244,236,221,0.2); cursor: default; }
+.dp__foot { display: flex; justify-content: flex-end; gap: 0.3rem; margin-top: 0.4rem; }
+.dp__foot button { min-height: 44px; padding: 0 0.8rem; border: 0; background: none; color: var(--gold); font-size: 0.95rem; cursor: pointer; }
+.dp__foot button:first-child:not(:last-child) { margin-right: auto; margin-left: -0.8rem; }
+.dp__foot button:hover { color: var(--gold-bright); }
+.dp :is(.dp__day, .dp__nav, .dp__title, .dp__foot button, .dp__months button):focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .dp.is-in { transition: none; } }
+
 /* Consent checkboxes */
 .consent { display: flex; flex-direction: column; gap: 0.75rem; margin: 0.5rem 0 0.2rem; }
 .consent__row { display: flex; gap: 0.65rem; align-items: flex-start; cursor: pointer; }
@@ -751,7 +820,11 @@ section { position: relative; }
   font-family: 'Jost', sans-serif; font-size: 1rem; padding: 0.6rem 0; cursor: pointer; text-align: left;
   transition: border-color 0.4s var(--ease); }
 .cselect.open .cselect__trigger, .cselect__trigger:focus { outline: none; border-color: var(--gold); }
-.cselect__label.is-placeholder { color: rgba(244,236,221,0.4); }
+/* Inside a field the chosen answer would pick up the label's small capitals. */
+.field .cselect__label, .field .cdate__label { color: inherit; font-size: 1rem; letter-spacing: 0; text-transform: none;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.field .cselect__caret, .field .cdate__icon { color: var(--gold); letter-spacing: 0; }
+.cselect__label.is-placeholder, .field .cselect__label.is-placeholder, .field .cdate__label.is-placeholder { color: rgba(244,236,221,0.42); }
 .cselect__caret { color: var(--gold); display: inline-flex; transition: transform 0.45s var(--ease); }
 .cselect.open .cselect__caret { transform: rotate(180deg); }
 .cselect__panel { position: absolute; left: 0; right: 0; top: calc(100% + 10px); z-index: 40;
@@ -759,6 +832,8 @@ section { position: relative; }
   transform-origin: top center; opacity: 0; transform: translateY(-10px) scaleY(0.96);
   pointer-events: none; box-shadow: 0 26px 55px -22px rgba(0,0,0,0.75);
   transition: opacity 0.4s var(--ease), transform 0.4s var(--ease); }
+.cselect--up .cselect__panel { top: auto; bottom: calc(100% + 10px); transform-origin: bottom center; }
+.cselect__panel { overscroll-behavior: contain; }
 .cselect.open .cselect__panel { opacity: 1; transform: translateY(0) scaleY(1); pointer-events: auto; }
 .cselect__list { display: flex; flex-direction: column; padding: 0.4rem; }
 .cselect__opt { text-align: left; background: transparent; border: none; color: var(--cream-soft);
@@ -860,9 +935,10 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
 }
 
 /* Customer account */
-.account-page { min-height: 100vh; padding: clamp(8rem,14vh,10rem) clamp(1.2rem,5vw,4rem) 5rem; }
+.account-page { min-height: 100vh; padding: clamp(6.5rem,13vh,9rem) clamp(1.2rem,5vw,4rem) 5rem; }
 .account-auth { width: min(560px,100%); margin: 0 auto; text-align: center; }
-.account-auth h1, .account-welcome h1 { font-family: 'Fraunces',serif; font-size: clamp(2.6rem,7vw,5rem); font-weight: 400; }
+.account-auth h1 { font-family: 'Fraunces',serif; font-size: clamp(2.6rem,7vw,5rem); font-weight: 400; }
+.account-welcome h1 { font-family: 'Fraunces',serif; font-size: clamp(2rem,5vw,3.2rem); font-weight: 400; line-height: 1.15; overflow-wrap: anywhere; }
 .account-auth > p:not(.page-hero__eyebrow):not(.form__status) { color: var(--cream-soft); max-width: 42ch; margin: 1.3rem auto 2rem; }
 /* An author display rule beats the UA [hidden] rule, so state it explicitly. */
 .account-auth [hidden] { display: none !important; }
@@ -907,110 +983,61 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
 .account-divider { display: flex; align-items: center; gap: 1rem; color: var(--muted); margin: 1.5rem 0; }
 .account-divider::before,.account-divider::after { content:''; height:1px; background:var(--line); flex:1; }
 .account-login-form { display:grid; gap:1rem; text-align:left; }
-.account-dashboard { max-width: 1180px; margin: 0 auto; }
-.account-welcome,.account-section-head { display:flex; align-items:flex-end; justify-content:space-between; gap:1rem; }
-.account-signout { background:none; border:0; color:var(--muted); text-decoration:underline; }
-/* overflow-y must be stated: left visible it computes to auto next to
-   overflow-x auto, and the indicator sitting on the edge grew a scrollbar. */
-.account-tabs { position:relative; display:flex; gap:.5rem; overflow-x:auto; overflow-y:hidden; scrollbar-width:none;
-  margin:2.5rem 0; border-bottom:1px solid var(--line); }
-.account-tabs::-webkit-scrollbar { display:none; }
-.account-tabs button { position:relative; background:none; border:0; color:var(--muted); padding:.8rem 1rem; white-space:nowrap;
-  transition:color .35s var(--ease), letter-spacing .45s var(--ease); }
-.account-tabs button:hover { color:var(--cream); letter-spacing:.03em; }
+.account-dashboard { max-width: 1040px; margin: 0 auto; }
+.account-section-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.8rem 1rem; }
+.account-signout { min-height:44px; padding:0; background:none; border:0; color:var(--muted); font-size:1rem; text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
+.account-signout:hover { color:var(--cream); }
+#signOut { padding-inline:0; }
+.account-dashboard .field > span, .account-dashboard .field__label { font-size:.8rem; letter-spacing:.1em; }
+.account-dashboard .field__opt { font-size:.8rem; }
+.account-dashboard .form__status:empty { display:none; }
+.account-tabs { position:relative; display:flex; margin:1.6rem 0 2rem; border-bottom:1px solid var(--line-soft); }
+.account-tabs button { position:relative; min-height:48px; padding:.6rem 1.4rem .6rem 0; margin-right:1rem; background:none; border:0; color:var(--muted);
+  font-size:1.05rem; white-space:nowrap; cursor:pointer; transition:color .35s var(--ease); }
+.account-tabs button:hover { color:var(--cream); }
 .account-tabs button.is-active { color:var(--gold); }
-/* Faint rule that opens out from the centre on hover. */
-.account-tabs button::after { content:''; position:absolute; left:50%; right:50%; bottom:0; height:1px;
-  background:rgba(212,175,55,.45); transition:left .45s var(--ease), right .45s var(--ease); }
-.account-tabs button:hover::after, .account-tabs button:focus-visible::after { left:14%; right:14%; }
-.account-tabs button.is-active::after { left:50%; right:50%; }
 /* The gold bar travels to whichever tab is chosen. */
-.account-tabs__ink { position:absolute; bottom:0; left:0; height:2px; width:var(--tab-w,0);
-  transform:translateX(var(--tab-x,0)); pointer-events:none;
-  background:linear-gradient(90deg, transparent, var(--gold-bright, var(--gold)), transparent);
+.account-tabs__ink { position:absolute; bottom:-1px; left:0; height:2px; width:var(--tab-w,0);
+  transform:translateX(var(--tab-x,0)); pointer-events:none; background:var(--gold);
   transition:transform .55s var(--ease), width .55s var(--ease); }
-/* The strip scrolls on a narrow screen, and a row of tabs that simply stops at
-   the edge of the glass reads as the whole set. Fade the edge and float a
-   chevron while there is more to reach. Both are driven by the scroll position
-   in account.js, so they are only ever shown when they are true. */
-.account-tabs-wrap { position:relative; }
-/* z-index matters here: .account-tabs is itself positioned and comes later in
-   the DOM, so without it the strip paints straight over both fades. */
-.account-tabs-wrap::before, .account-tabs-wrap::after {
-  content:''; position:absolute; top:0; bottom:1px; z-index:2; width:clamp(48px, 18vw, 96px);
-  pointer-events:none; opacity:0; transition:opacity .35s var(--ease); }
-.account-tabs-wrap::before { left:0; background:linear-gradient(90deg, var(--bg) 35%, rgba(11,10,8,0)); }
-.account-tabs-wrap::after { right:0; background:linear-gradient(270deg, var(--bg) 35%, rgba(11,10,8,0)); }
-.account-tabs-wrap.can-scroll-start::before, .account-tabs-wrap.can-scroll-end::after { opacity:1; }
-/* A hairline chevron, no tile behind it: the fade already does the work, and
-   anything heavier sits on top of the tab it is pointing past. */
-.account-tabs-hint { position:absolute; right:3px; top:50%; z-index:3; display:grid; place-items:center;
-  width:14px; height:14px; margin-top:-7px; font-size:0;
-  pointer-events:none; opacity:0; transition:opacity .35s var(--ease); }
-.account-tabs-hint::before { content:''; width:6px; height:6px; margin-left:-2px;
-  border-top:1px solid var(--gold); border-right:1px solid var(--gold); rotate:45deg; }
-.account-tabs-wrap.can-scroll-end .account-tabs-hint { opacity:.8; }
-/* A pointer has a scrollbar and a wheel; this is for thumbs. */
-@media (hover:hover) and (pointer:fine) { .account-tabs-hint { display:none; } }
+@media (max-width:600px) {
+  .account-tabs { margin:1.2rem 0 1.6rem; }
+  .account-tabs button { flex:1 1 auto; margin:0; padding:.6rem .1rem; font-size:1rem; }
+}
 
 .account-panel { display:none; }
 .account-panel.is-active { display:block; animation:authRise .5s var(--ease) both; }
 @media (prefers-reduced-motion: reduce) {
   .account-tabs__ink { transition:none; }
   .account-panel.is-active { animation:none; }
-  .account-tabs-wrap.can-scroll-end .account-tabs-hint { animation:none; }
 }
-.account-section-head { margin-bottom:1.5rem; }.account-section-head span,.account-card span,.account-event div>span { color:var(--gold); font-size:.7rem; letter-spacing:.15em; text-transform:uppercase; }
-.account-section-head h2 { font-size:clamp(2rem,5vw,3.5rem); }
-.account-list,.account-calendar { display:grid; gap:1rem; }
+.account-section-head { margin-bottom:1rem; }
+.account-section-head h2 { font-size:clamp(1.5rem,3.4vw,2.1rem); }
+.account-section-head .btn { padding:.75rem 1.3rem; }
 
 /* ---- Overview -------------------------------------------------------------
-   The landing tab. One thing that matters, four numbers, three ways out. */
-/* --accent is set per occasion in JS. Only the left hairline, the small dot and
-   a barely-there wash pick it up, so a wedding reads differently from a
-   birthday without the page turning colourful. */
-.ovnext { display:flex; align-items:center; gap:1.4rem; padding:1.5rem 1.6rem; margin-bottom:1.6rem;
-  border:1px solid var(--line); border-left:4px solid var(--accent, var(--gold)); border-radius:12px;
-  background:var(--bg-2); }
-@supports (background: color-mix(in srgb, red 10%, black)) {
-  .ovnext {
-    background:color-mix(in srgb, var(--accent, #d4af37) 18%, var(--bg-2));
-    border-color:color-mix(in srgb, var(--accent, #d4af37) 36%, transparent);
-    border-left-color:var(--accent, var(--gold));
-  }
-}
-.ovnext .ovnext__eyebrow { color:var(--accent, var(--gold)); }
+   What is next, three lines, two buttons. */
+/* --accent is set per occasion in JS, so a wedding reads differently from a
+   birthday. It is carried by the left edge and the small dot only. */
+[data-account-panel="overview"] { max-width:680px; }
+.ovnext { display:flex; align-items:center; gap:1.2rem; padding:.3rem 0 .3rem 1.2rem; margin-bottom:1.8rem;
+  border-left:3px solid var(--accent, var(--gold)); }
+.ovnext--empty { border-left-style:dashed; }
 .ovnext__dot { display:inline-block; width:8px; height:8px; margin-right:.55rem; border-radius:50%;
-  background:var(--accent, var(--gold)); vertical-align:middle;
-  box-shadow:0 0 9px 1px var(--accent, var(--gold)); }
-.ovnext--empty { border-left-style:dashed; background:none; }
+  background:var(--accent, var(--gold)); vertical-align:middle; }
 .ovnext__body { min-width:0; }
-.ovnext__eyebrow { color:var(--gold); font-size:.68rem; letter-spacing:.18em; text-transform:uppercase; }
-.ovnext__body h3 { margin:.4rem 0 .3rem; font-size:clamp(1.4rem,3.4vw,2rem); color:var(--cream); }
-.ovnext__body p { color:var(--cream-soft); font-size:.9rem; }
-
-.ovgrid { display:grid; grid-template-columns:repeat(4,1fr); gap:1rem; }
-.ovcard { display:flex; flex-direction:column; gap:.4rem; align-items:flex-start; text-align:left;
-  padding:1.2rem 1.25rem; border:1px solid var(--line-soft); border-radius:12px; background:none;
-  color:inherit; font:inherit; cursor:pointer;
-  transition:border-color .35s var(--ease), background .35s var(--ease), transform .35s var(--ease); }
-.ovcard:hover, .ovcard:focus-visible { border-color:var(--gold); background:rgba(212,175,55,.05); transform:translateY(-2px); }
-.ovcard b { font-family:'Fraunces',serif; font-weight:400; font-size:clamp(1.5rem,3vw,2.1rem);
-  color:var(--gold); line-height:1; }
-.ovcard span { color:var(--muted); font-size:.76rem; letter-spacing:.06em; }
-/* Three ways out of the Overview. A bare label made the reader guess what each
-   one did, so each states its own outcome. */
-.ovactions { display:grid; grid-template-columns:repeat(3,1fr); gap:1rem; margin-top:2rem; }
-.ovaction { display:flex; flex-direction:column; gap:.45rem; align-items:flex-start; text-align:left;
-  padding:1.25rem 1.3rem; border:1px solid var(--line); border-radius:12px; background:none;
-  color:inherit; font:inherit; cursor:pointer;
-  transition:border-color .35s var(--ease), background .35s var(--ease), transform .35s var(--ease); }
-.ovaction:hover, .ovaction:focus-visible { border-color:var(--gold); background:rgba(212,175,55,.05);
-  transform:translateY(-2px); }
-.ovaction b { font-family:'Fraunces',serif; font-weight:400; font-size:1.15rem; color:var(--gold); }
-.ovaction span { color:var(--muted); font-size:.82rem; line-height:1.55; }
-@media (max-width:900px) { .ovactions { grid-template-columns:1fr; } }
-@media (prefers-reduced-motion: reduce) { .ovaction { transition:none; } .ovaction:hover { transform:none; } }
+.ovnext__eyebrow { color:var(--accent, var(--gold)); font-size:.95rem; }
+.ovnext__body h3 { margin:.15rem 0; font-size:clamp(1.3rem,3.4vw,1.7rem); color:var(--cream); overflow-wrap:anywhere; }
+.ovnext__body p { color:var(--cream-soft); font-size:.95rem; }
+.ovlist { border-top:1px solid var(--line-soft); }
+.ovrow { display:flex; align-items:center; gap:1rem; width:100%; min-height:58px; padding:.6rem 0; border:0; border-bottom:1px solid var(--line-soft);
+  background:none; color:var(--cream-soft); font-size:1rem; font-weight:300; text-align:left; cursor:pointer; transition:color .3s var(--ease); }
+.ovrow span { flex:1; }
+.ovrow b { color:var(--gold); font-family:'Fraunces',serif; font-size:1.15rem; font-weight:400; text-align:right; }
+.ovrow svg { flex:none; color:var(--muted); }
+.ovrow:hover, .ovrow:focus-visible { color:var(--cream); }
+.ovactions { display:flex; flex-wrap:wrap; gap:.8rem; margin-top:2rem; }
+.ovactions .btn { text-align:center; }
 
 /* ---- Sub-headings inside a panel (Orders split, Payments) ---------------- */
 .subhead { display:flex; align-items:baseline; justify-content:space-between; gap:1rem;
@@ -1020,15 +1047,23 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
 .subhead span { color:var(--muted); font-size:.72rem; letter-spacing:.14em; text-transform:uppercase; }
 .subhead__note { margin:-.4rem 0 1.1rem; color:var(--muted); font-size:.84rem; }
 
-/* ---- Payments ----------------------------------------------------------- */
-.paytotal { display:grid; gap:.35rem; padding:1.5rem 1.6rem; margin-bottom:1.6rem;
-  border:1px solid var(--line-soft); border-radius:12px; }
-.paytotal--due { border-color:var(--line); border-left:2px solid var(--gold);
-  background:linear-gradient(120deg, rgba(212,175,55,.09), rgba(212,175,55,.02)); }
-.paytotal span { color:var(--gold); font-size:.68rem; letter-spacing:.18em; text-transform:uppercase; }
-.paytotal b { font-family:'Fraunces',serif; font-weight:400; font-size:clamp(1.8rem,4.5vw,2.8rem);
-  color:var(--cream); line-height:1.1; }
-.paytotal em { color:var(--muted); font-style:normal; font-size:.84rem; }
+/* ---- Balance ------------------------------------------------------------ */
+.balance { display:flex; align-items:baseline; gap:.8rem; }
+.balance span { color:var(--cream-soft); }
+.balance b { color:var(--gold); font-family:'Fraunces',serif; font-size:1.5rem; font-weight:400; }
+
+/* ---- Parts of the Account tab that open and close ------------------------ */
+.accs { max-width:680px; margin-bottom:1.6rem; border-top:1px solid var(--line-soft); }
+.acc { border-bottom:1px solid var(--line-soft); scroll-margin-top:6rem; }
+.acc > summary { display:flex; align-items:center; justify-content:space-between; gap:1rem; min-height:62px; padding:.5rem 0; list-style:none;
+  color:var(--cream); font-family:'Fraunces',serif; font-size:1.15rem; cursor:pointer; transition:color .3s var(--ease); }
+.acc > summary::-webkit-details-marker { display:none; }
+.acc > summary::after { content:''; flex:none; width:8px; height:8px; margin:0 .3rem .25rem 0; border:solid var(--gold); border-width:0 1.5px 1.5px 0;
+  rotate:45deg; transition:rotate .3s var(--ease), margin .3s var(--ease); }
+.acc[open] > summary::after { rotate:225deg; margin-bottom:-.2rem; }
+.acc > summary:hover { color:var(--gold); }
+.acc > summary:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+.acc__body { padding:.3rem 0 2rem; }
 
 /* ---- Sent log ------------------------------------------------------------ */
 .sentlog { display:grid; }
@@ -1037,8 +1072,8 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
   padding:.9rem 0; border-bottom:1px solid var(--line-soft); }
 .sentrow:last-child { border-bottom:0; }
 .sentrow__main { display:grid; gap:.2rem; min-width:0; }
-.sentrow__main strong { color:var(--cream); font-weight:400; font-size:.94rem; }
-.sentrow__main span { color:var(--muted); font-size:.78rem; }
+.sentrow__main strong { color:var(--cream); font-weight:400; font-size:1rem; }
+.sentrow__main span { color:var(--muted); font-size:.9rem; }
 .chip--muted { border-color:var(--line-soft); color:var(--muted); }
 .chip--fail { border-color:rgba(231,161,122,.5); color:#e7a17a; }
 
@@ -1046,16 +1081,13 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
 .sessinfo { display:grid; gap:.7rem; margin-bottom:1.5rem; max-width:520px; }
 .sessinfo > div { display:flex; align-items:baseline; justify-content:space-between; gap:1rem;
   padding-bottom:.7rem; border-bottom:1px solid var(--line-soft); }
-.sessinfo dt { color:var(--muted); font-size:.76rem; letter-spacing:.1em; text-transform:uppercase; }
-.sessinfo dd { color:var(--cream-soft); font-size:.88rem; text-align:right; }
+.sessinfo dt { color:var(--muted); font-size:.95rem; }
+.sessinfo dd { color:var(--cream-soft); font-size:.95rem; text-align:right; }
 
 /* ---- Danger zone --------------------------------------------------------
    Set apart and warm-red rather than gold, so it can never be mistaken for one
    of the ordinary save buttons above it. */
-.danger { max-width:520px; margin-top:3.5rem; padding:1.5rem 1.6rem;
-  border:1px solid rgba(231,161,122,.32); border-radius:12px; background:rgba(231,161,122,.03); }
-.danger__title { font-family:'Fraunces',serif; font-weight:400; font-size:1.25rem; color:#e7a17a; }
-.danger__body { margin:.6rem 0 1.2rem; color:var(--cream-soft); font-size:.86rem; line-height:1.6; }
+.danger__body { margin:0 0 1.2rem; color:var(--cream-soft); font-size:.95rem; line-height:1.6; }
 .danger__body strong { color:#e7a17a; }
 .btn--danger { --liquid-button-background-color:#e7a17a; --liquid-button-color:#0b0a08;
   color:#e7a17a; border-color:rgba(231,161,122,.55); }
@@ -1066,9 +1098,9 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
 .danger__actions { display:flex; flex-wrap:wrap; gap:.8rem; }
 .delete-survey { display:grid; gap:.65rem; margin:0; padding:1rem;
   border:1px solid rgba(231,161,122,.25); border-radius:8px; }
-.delete-survey legend { padding:0 .2rem; color:var(--cream-soft); font-size:.88rem; line-height:1.5; }
+.delete-survey legend { padding:0 .2rem; color:var(--cream-soft); font-size:.95rem; line-height:1.5; }
 .delete-survey legend em, .delete-survey .field em { color:var(--muted); font-style:normal; }
-.delete-survey__option { display:flex; align-items:flex-start; gap:.65rem; color:var(--cream-soft); font-size:.84rem; line-height:1.45; cursor:pointer; }
+.delete-survey__option { display:flex; align-items:flex-start; gap:.65rem; color:var(--cream-soft); font-size:.95rem; line-height:1.45; min-height:32px; cursor:pointer; }
 .delete-survey__option input { width:1rem; height:1rem; margin:.1rem 0 0; accent-color:#e7a17a; }
 .delete-survey__message { margin-top:.25rem; }
 
@@ -1078,39 +1110,21 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
 .account-gone p { color:var(--cream-soft); }
 .account-gone a { color:var(--gold); text-decoration:underline; text-underline-offset:3px; }
 
-@media (max-width:900px) { .ovgrid { grid-template-columns:repeat(2,1fr); } }
 @media (max-width:560px) {
-  .ovnext { flex-direction:column; align-items:flex-start; gap:1rem; padding:1.25rem; }
-  .ovgrid { gap:.7rem; }
-  .ovcard { padding:1rem; }
-  .ovactions .btn { width:100%; justify-content:center; }
+  .ovactions .btn { flex:1 1 100%; }
   .sentrow { flex-direction:column; align-items:flex-start; gap:.5rem; }
   .sessinfo > div { flex-direction:column; gap:.2rem; }
   .sessinfo dd { text-align:left; }
-  .danger { padding:1.25rem; }
   .danger__actions .btn { width:100%; justify-content:center; }
 }
 
-/* Month calendar */
-/* Deliberately small. The cells are square, so without a cap each one grows to
-   a sixth of the dashboard width. */
-.cal { max-width:430px; border:1px solid var(--line); background:var(--bg-2); border-radius:6px; padding:1.1rem; }
-.cal__head { position:relative; display:flex; align-items:center; justify-content:space-between; margin-bottom:.9rem; }
-.cal__month { font-family:'Fraunces',serif; font-size:1.05rem; font-weight:400; letter-spacing:.01em; }
-.cal__nav { width:28px; height:28px; border-radius:50%; background:none; border:1px solid var(--line);
-  color:var(--gold); font-size:.95rem; line-height:1; transition:border-color .3s var(--ease), color .3s var(--ease); }
-.cal__nav:hover { border-color:var(--gold); color:var(--gold-bright); }
-.cal__grid { display:grid; grid-template-columns:repeat(7,1fr); gap:.1rem; }
-.cal__dow { text-align:center; color:var(--muted); font-size:.54rem; letter-spacing:.12em; text-transform:uppercase; padding-bottom:.45rem; }
+/* Month calendar. The month, day names and dates are set with the date picker's,
+   higher up, so the two always match. */
+.cal { max-width:430px; }
 .cal__pad { aspect-ratio:1; }
-.cal__day { position:relative; aspect-ratio:1; display:flex; align-items:center; justify-content:center;
-  background:none; border:1px solid transparent; border-radius:50%; color:var(--cream-soft);
-  font-size:.8rem; transition:border-color .3s var(--ease), color .3s var(--ease); }
-.cal__day:hover { border-color:rgba(212,175,55,.35); color:var(--cream); }
+.cal__day.is-marked { color:var(--cream); font-weight:400; }
 /* Today is a ring, not gold text. Gold text made today look exactly like a day
-   with a cake order on it, so the 8th read as an order when nothing was on it.
-   Gold is now reserved for an order and nothing else. */
-.cal__day.is-today { color:var(--cream); border-color:rgba(244,236,221,.45); }
+   with a cake order on it. Gold is reserved for an order and nothing else. */
 .cal__day.is-selected { border-color:var(--gold); color:var(--cream); }
 /* There is deliberately no ::after marker on a marked day any more.
    It painted a gold blooming dot on EVERY marked day whatever was on it, and
@@ -1118,11 +1132,6 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
    colour. So a saved date showed a gold bloom exactly like a cake order and the
    legend was describing something the grid was not doing. One dot per item,
    from .cal__pips, and nothing else. */
-@keyframes calHeartbeat {
-  0%,100% { opacity:.4; transform:scale(.9); box-shadow:0 0 0 rgba(212,175,55,0); }
-  50%     { opacity:1; transform:scale(1.15); box-shadow:0 0 9px rgba(212,175,55,.55); }
-}
-.cal__detail { display:grid; gap:1rem; margin-top:1.4rem; max-width:760px; }
 .cal__pips { position:absolute; bottom:11%; display:flex; gap:2px; }
 /* Motion carries the meaning here, not just colour.
    A cake ORDER is live work in the kitchen, so it luminates and blooms.
@@ -1143,78 +1152,30 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
 }
 
 /* Month and year jump */
-.calpick { position:absolute; top:calc(100% + .5rem); left:50%; transform:translateX(-50%); z-index:30; width:min(280px,88vw);
-  background:#14110d; border:1px solid var(--line); border-radius:10px; padding:.9rem; box-shadow:0 22px 50px rgba(0,0,0,.6); }
-.calpick__years { display:flex; align-items:center; justify-content:space-between; margin-bottom:.7rem; }
-.calpick__years b { font-family:'Fraunces',serif; font-size:1.05rem; font-weight:400; color:var(--cream); }
-.calpick__years button { width:26px; height:26px; border-radius:50%; background:none; border:1px solid var(--line); color:var(--gold); }
-.calpick__months { display:grid; grid-template-columns:repeat(3,1fr); gap:.3rem; }
-.calpick__months button { padding:.5rem .2rem; background:none; border:1px solid transparent; border-radius:6px;
-  color:var(--cream-soft); font-size:.72rem; letter-spacing:.08em; text-transform:uppercase; transition:all .25s var(--ease); }
-.calpick__months button:hover { border-color:rgba(212,175,55,.4); color:var(--cream); }
-.calpick__months button.is-active { background:rgba(212,175,55,.14); color:var(--gold); border-color:var(--line); }
-.calpick__today { width:100%; margin-top:.7rem; padding:.5rem; background:none; border:0; color:var(--gold);
-  font-size:.7rem; letter-spacing:.14em; text-transform:uppercase; }
+.calpick { position:absolute; top:calc(100% + .3rem); left:50%; transform:translateX(-50%); z-index:30; width:min(320px,88vw);
+  background:#14110d; border:1px solid var(--line); border-radius:12px; padding:.9rem; box-shadow:0 22px 50px rgba(0,0,0,.6); }
+.calpick__years button { display:grid; place-items:center; width:44px; height:44px; border:0; border-radius:50%; background:none; color:var(--gold); cursor:pointer; }
+.calpick__today { width:100%; min-height:44px; margin-top:.4rem; background:none; border:0; color:var(--gold); font-size:.95rem; cursor:pointer; }
 
-/* Calendar side panel */
-.calwrap { display:grid; grid-template-columns:minmax(0,430px) 1fr; gap:clamp(1.6rem,4vw,3.5rem); align-items:start; }
-.calside { padding-top:.4rem; max-width:38ch; }
-.calside__title { font-family:'Fraunces',serif; font-size:clamp(1.6rem,3vw,2.2rem); font-weight:400; margin-bottom:.8rem; }
-.calside__body { color:var(--cream-soft); font-size:.95rem; }
-.calside__stats { display:flex; gap:2.2rem; margin:1.8rem 0; }
-.calside__stats dt { color:var(--muted); font-size:.62rem; letter-spacing:.16em; text-transform:uppercase; }
-.calside__stats dd { font-family:'Fraunces',serif; font-size:2rem; color:var(--gold); line-height:1.1; }
-/* Themed per occasion. --accent is set in JS from the occasion type. Four quiet
-   carriers: the left edge, the label, a lit dot, and a wash that fades out
-   before it reaches the middle of the card. A first attempt used only a 2px
-   edge and a 6px dot in near-cream colours, which was invisible.
-   The plain background is declared first as the fallback for browsers without
-   color-mix, so the card is never left transparent. */
-.calside__next { display:grid; gap:.25rem; padding:1rem 1.1rem;
-  border:1px solid var(--line); border-left:4px solid var(--accent, var(--gold));
-  border-radius:10px; background:var(--bg-2); }
-/* Two earlier attempts failed for the same underlying reason, so it is worth
-   writing down. A diagonal gradient read as a smudge in one corner. Then a flat
-   `color-mix(accent 9%, transparent)` was used, which is really `rgba(accent,
-   .09)` -- and 9% of anything over a near-black page is invisible.
-   Mixing into the panel colour instead of into transparent gives an opaque
-   tint that actually shows, and the border is tinted all the way round so the
-   theme is not carried by one 3px edge alone. */
-@supports (background: color-mix(in srgb, red 10%, black)) {
-  .calside__next {
-    background:color-mix(in srgb, var(--accent, #d4af37) 20%, var(--bg-2));
-    border-color:color-mix(in srgb, var(--accent, #d4af37) 38%, transparent);
-    border-left-color:var(--accent, var(--gold));
-  }
-}
-.calside__next span { display:flex; align-items:center; color:var(--accent, var(--gold));
-  font-size:.6rem; letter-spacing:.16em; text-transform:uppercase; }
-.calside__dot { flex:none; width:8px; height:8px; margin-right:.55rem; border-radius:50%;
-  background:var(--accent, var(--gold));
-  box-shadow:0 0 9px 1px var(--accent, var(--gold)); }
-.calside__when { font-style:normal; color:var(--cream-soft); font-size:.82rem; }
-.calside__next b { font-family:'Fraunces',serif; font-size:1.15rem; font-weight:400; }
-.calside__next i { font-style:normal; color:var(--cream-soft); font-size:.82rem; }
-.callegend { list-style:none; display:grid; gap:.5rem; margin:1.6rem 0 1rem; }
-.callegend li { display:flex; align-items:center; gap:.6rem; color:var(--cream-soft); font-size:.82rem; }
-/* The legend keeps the bloom. A still dot next to a blooming one on the grid
-   made the legend look like a different thing from what it is describing. */
+/* Calendar beside the saved dates, or above them on a phone */
+.calwrap { display:grid; grid-template-columns:minmax(0,400px) minmax(0,1fr); gap:clamp(1.6rem,5vw,4rem); align-items:start; }
+.callegend { list-style:none; display:flex; flex-wrap:wrap; gap:.3rem 1.3rem; margin-top:1rem; }
+.callegend li { display:flex; align-items:center; gap:.5rem; color:var(--muted); font-size:.9rem; }
 .callegend .cal__pip { flex:none; }
-.callegend__today { flex:none; width:11px; height:11px; border-radius:50%;
-  border:1px solid rgba(244,236,221,.45); }
-.calside__hint { color:var(--muted); font-size:.78rem; line-height:1.6; }
-@media (max-width: 900px) { .calwrap { grid-template-columns:1fr; } .calside { order:-1; max-width:none; } }
+.callegend__today { flex:none; width:11px; height:11px; border-radius:50%; border:1px solid rgba(244,236,221,.45); }
+.calside__hint { margin-top:.6rem; color:var(--muted); font-size:.9rem; }
+@media (max-width: 900px) { .calwrap { grid-template-columns:minmax(0,1fr); gap:2.4rem; } .cal { max-width:460px; margin-inline:auto; } .callegend { justify-content:center; } }
 
 /* Order detail and reorder */
 .odetail, .oreorder { grid-column:1 / -1; margin-top:1.1rem; padding-top:1.1rem; border-top:1px solid var(--line-soft); }
 .odetail h4, .oreorder h4 { font-family:'Fraunces',serif; font-size:1.05rem; font-weight:400; color:var(--gold); margin-bottom:.8rem; }
 .odetail__list { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:.9rem 1.6rem; }
-.odetail__list dt { color:var(--muted); font-size:.62rem; letter-spacing:.15em; text-transform:uppercase; margin-bottom:.2rem; }
-.odetail__list dd { color:var(--cream); font-size:.9rem; }
+.odetail__list dt { color:var(--muted); font-size:.9rem; }
+.odetail__list dd { color:var(--cream); font-size:1rem; }
 .odetail__photo { display:block; margin-top:1.2rem; max-width:220px; border-radius:8px; overflow:hidden; border:1px solid var(--line); }
 .odetail__photo img { display:block; width:100%; height:auto; }
-.odetail__foot { color:var(--muted); font-size:.78rem; margin-top:1.1rem; }
-.oreorder p { color:var(--cream-soft); font-size:.88rem; margin-bottom:1rem; }
+.odetail__foot { color:var(--muted); font-size:.9rem; margin-top:1.1rem; }
+.oreorder p { color:var(--cream-soft); font-size:.95rem; margin-bottom:1rem; }
 
 /* Consent boxes on sign up, still a plain stack of ticks */
 .prefs__boxes { display:grid; gap:1rem; }
@@ -1234,7 +1195,7 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
 .pref--card:has(input:checked) { border-color:var(--gold); background:rgba(212,175,55,.07); }
 .pref__copy { display:grid; gap:.3rem; }
 .pref__copy strong { color:var(--cream); font-weight:400; font-size:1rem; letter-spacing:.01em; }
-.pref__copy em { color:var(--muted); font-style:normal; font-size:.84rem; line-height:1.55; }
+.pref__copy em { color:var(--muted); font-style:normal; font-size:.95rem; line-height:1.5; }
 .pref__copy em b { color:var(--cream-soft); font-weight:400; }
 .pref__copy a { color:var(--gold); text-decoration:underline; text-underline-offset:2px; }
 .prefs-note { padding:.8rem 1rem; border:1px solid rgba(231,161,122,.4); border-radius:8px;
@@ -1267,11 +1228,8 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
 
 /* Current and history inside the Orders tab. Quieter than the main account
    tabs so the two levels do not compete. */
-.subtabs { display:flex; gap:1.4rem; margin:-.4rem 0 1.6rem; padding-bottom:.7rem;
-  border-bottom:1px solid var(--line-soft); }
-.subtabs button { background:none; border:0; padding:0 0 .2rem; color:var(--muted);
-  font-family:'Jost',sans-serif; font-size:.72rem; letter-spacing:.14em; text-transform:uppercase;
-  cursor:pointer; border-bottom:1px solid transparent; transition:color .3s var(--ease), border-color .3s var(--ease); }
+.subtabs { display:flex; gap:1.6rem; margin:.4rem 0 .2rem; }
+.subtabs button { min-height:44px; background:none; border:0; padding:0; color:var(--muted); font-size:1rem; cursor:pointer; border-bottom:1px solid transparent; transition:color .3s var(--ease), border-color .3s var(--ease); }
 .subtabs button:hover { color:var(--cream-soft); }
 .subtabs button.is-active { color:var(--gold); border-bottom-color:var(--gold); }
 .subtabs button span { opacity:.6; }
@@ -1289,10 +1247,8 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
 .ocard { display:grid; gap:.75rem; padding:1.5rem 0; border-bottom:1px solid var(--line-soft); }
 .ocard:last-child { border-bottom:0; }
 .ocard__top { display:flex; align-items:baseline; justify-content:space-between; gap:1rem; }
-.ocard__for { color:var(--muted); font-size:.6rem; letter-spacing:.16em; text-transform:uppercase; }
-.ocard__head h3 { margin-top:.2rem; font-size:1.05rem; }
-.ocard__status { flex:none; font-style:normal; font-size:.58rem; letter-spacing:.14em;
-  text-transform:uppercase; color:var(--muted); }
+.ocard__for { color:var(--muted); font-size:.95rem; }
+.ocard__head h3 { font-size:1.25rem; overflow-wrap:anywhere; }
 
 /* Six dots and one line of text. Done is filled gold, the current one glows,
    the rest are quiet outlines. */
@@ -1302,21 +1258,17 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
 .ostage__dots li.is-done { background:var(--gold); border-color:var(--gold); opacity:.55; }
 .ostage__dots li.is-now { background:var(--gold); border-color:var(--gold);
   box-shadow:0 0 8px 1px rgba(212,175,55,.5); }
-.ostage__now { color:var(--gold); font-size:.66rem; letter-spacing:.12em; text-transform:uppercase; }
-.ostage__now em { font-style:normal; color:var(--muted); letter-spacing:.08em; }
+.ostage__now { color:var(--gold); font-size:.95rem; }
+.ostage__now em { font-style:normal; color:var(--muted); }
 
-.ocard__money-note { color:var(--cream-soft); font-size:.82rem; }
-.ocard__cancelled { color:#e7a17a; font-size:.82rem; }
-.ocard__acts { display:flex; flex-wrap:wrap; gap:1.1rem; }
-.ocard__acts button { background:none; border:0; padding:0; color:var(--muted);
-  font-family:'Jost',sans-serif; font-size:.7rem; letter-spacing:.1em; text-transform:uppercase;
-  cursor:pointer; transition:color .3s var(--ease); }
-.ocard__acts button:hover, .ocard__acts button:focus-visible { color:var(--gold); }
+.ocard__money-note { color:var(--cream-soft); font-size:.95rem; }
+.ocard__cancelled { color:#e7a17a; font-size:.95rem; }
+.ocard__acts { display:flex; flex-wrap:wrap; gap:.2rem 1.4rem; }
+.ocard__acts button { min-height:44px; background:none; border:0; padding:0; color:var(--gold); font-size:.98rem; cursor:pointer; transition:color .3s var(--ease); }
+.ocard__acts button:hover, .ocard__acts button:focus-visible { color:var(--gold-bright); }
 
 @media (max-width:600px) {
   .ocard__top { flex-direction:column; gap:.3rem; }
-  .ocard__acts { gap:.9rem; }
-  .ocard__acts button { min-height:36px; }
 }
 
 /* The Occasion Book editor is a form, so it spans the grid rather than sitting
@@ -1324,61 +1276,25 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
 .occ-editor { grid-column:1 / -1; display:block; }
 .occ-editor .ecard__edit { display:grid; gap:.9rem; }
 
-/* ---- Occasion Book cards -------------------------------------------------
-   Was a stack of full-width rows: date box left, buttons far right, one row per
-   occasion, in raw date order. It read like a spreadsheet, and because the
-   order was raw, dates that had already gone sat above the next one coming up.
-   Now a card grid, sorted by what happens next, with the ones already gone
-   pushed below their own heading. */
-.occgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:1rem; }
-.occgrid .ecard--editing { grid-column:1 / -1; }
-
-.occ-card { display:grid; grid-template-columns:auto 1fr; gap:1.1rem; padding:1.35rem;
-  border:1px solid var(--line-soft); border-radius:14px;
-  background:linear-gradient(150deg, rgba(212,175,55,.05), rgba(212,175,55,.008));
-  transition:border-color .4s var(--ease), transform .4s var(--ease), box-shadow .4s var(--ease); }
-.occ-card:hover { border-color:var(--line); transform:translateY(-3px);
-  box-shadow:0 22px 44px -30px rgba(0,0,0,.95); }
-/* Within a month, so it earns the gold edge. */
-.occ-card--soon { border-color:rgba(212,175,55,.42); }
-.occ-card--past { opacity:.5; background:none; }
-.occ-card--past:hover { opacity:.8; transform:none; }
-
-.occ-card__when { display:grid; place-items:center; align-content:center; gap:.1rem;
-  width:66px; height:66px; border:1px solid var(--line); border-radius:12px; }
-.occ-card__when b { font-family:'Fraunces',serif; font-size:1.6rem; font-weight:400;
-  color:var(--gold); line-height:1; }
-.occ-card__when span { font-size:.58rem; letter-spacing:.16em; text-transform:uppercase; color:var(--cream-soft); }
-.occ-card__when i { font-style:normal; font-size:.54rem; color:var(--muted); }
-
+/* ---- Saved dates: one quiet row each, sorted by what happens next ---------- */
+.occgrid .ecard--editing { margin:1rem 0; }
+.occ-card { display:grid; grid-template-columns:60px minmax(0,1fr) auto; align-items:center; gap:.2rem 1.1rem; padding:1.1rem 0; border-bottom:1px solid var(--line-soft); }
+.occgrid .occ-card:first-child { border-top:1px solid var(--line-soft); }
+.occ-card--past { opacity:.6; }
+.occ-card__when { text-align:center; line-height:1.2; }
+.occ-card__when b { display:block; color:var(--gold); font-family:'Fraunces',serif; font-size:1.6rem; font-weight:400; line-height:1.1; }
+.occ-card__when span { color:var(--cream-soft); font-size:.85rem; }
 .occ-card__body { min-width:0; }
-.occ-card__count { display:inline-block; padding:.22rem .6rem; margin-bottom:.55rem; border-radius:100px;
-  border:1px solid var(--line-soft); color:var(--muted);
-  font-size:.58rem; letter-spacing:.14em; text-transform:uppercase; }
-.occ-card--soon .occ-card__count { border-color:rgba(212,175,55,.5); color:var(--gold); }
-.occ-card__body h3 { font-size:1.2rem; margin-bottom:.15rem; overflow-wrap:anywhere; }
-.occ-card__what { color:var(--cream-soft); font-size:.84rem; }
-.occ-card__note { margin-top:.5rem; color:var(--muted); font-size:.76rem; line-height:1.5; }
-
-.occ-card__acts { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:.5rem;
-  padding-top:1rem; border-top:1px solid var(--line-soft); }
-.occ-card__acts button { background:none; border:1px solid var(--line-soft); border-radius:100px;
-  padding:.42rem .85rem; color:var(--cream-soft); font-family:'Jost',sans-serif;
-  font-size:.68rem; letter-spacing:.1em; text-transform:uppercase; cursor:pointer;
-  transition:border-color .3s var(--ease), color .3s var(--ease), background .3s var(--ease); }
-.occ-card__acts button:hover, .occ-card__acts button:focus-visible { border-color:var(--gold); color:var(--gold); }
-.occ-card__acts .occ-card__go { border-color:rgba(212,175,55,.5); color:var(--gold); }
-.occ-card__acts .occ-card__go:hover { background:rgba(212,175,55,.12); }
-
-@media (max-width:560px) {
-  .occgrid { grid-template-columns:1fr; }
-  .occ-card { padding:1.15rem; gap:.9rem; }
-  .occ-card__acts button { min-height:40px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .occ-card { transition:none; }
-  .occ-card:hover { transform:none; }
-}
+.occ-card__body h3 { font-size:1.15rem; overflow-wrap:anywhere; }
+.occ-card__what { color:var(--cream-soft); font-size:.95rem; line-height:1.45; }
+.occ-card__count { color:var(--muted); font-size:.95rem; line-height:1.45; }
+.occ-card--soon .occ-card__count { color:var(--gold); }
+.occ-card__acts { display:flex; flex-wrap:wrap; gap:0 1rem; }
+.occ-card__acts button { min-height:44px; padding:0; background:none; border:0; color:var(--muted); font-size:.95rem; cursor:pointer; transition:color .3s var(--ease); }
+.occ-card__acts button:hover, .occ-card__acts button:focus-visible { color:var(--gold); }
+.occ-card__locked { color:#e7a17a; font-size:.9rem; line-height:1.5; }
+.occ-card:has(.occ-card__locked) .occ-card__acts { grid-column:2 / -1; }
+@media (max-width:560px) { .occ-card { grid-template-columns:54px minmax(0,1fr); } .occ-card__acts { grid-column:2; } }
 
 /* Editing pictures on a saved date. Removing one unlinks it; the file itself is
    left in storage so a misclick cannot destroy their only copy. */
@@ -1387,11 +1303,11 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
 .pref--fixed { cursor:default; }
 .pref--fixed:hover { border-color:var(--line-soft); background:rgba(212,175,55,.02); }
 .pref__box--fixed { position:relative; border-color:rgba(212,175,55,.45); background:var(--gold-grad); }
-.pref__box--fixed::after { content:''; position:absolute; left:6.5px; top:2.5px; width:4px; height:9px;
+.pref .pref__box--fixed::after { opacity:1; content:''; position:absolute; left:6.5px; top:2.5px; width:4px; height:9px;
   border:2px solid #0b0a08; border-top:0; border-left:0; transform:rotate(45deg); }
 .pref__always { display:inline-block; margin-left:.5rem; padding:.12rem .45rem; border-radius:100px;
   border:1px solid rgba(212,175,55,.45); color:var(--gold); font-style:normal;
-  font-size:.54rem; letter-spacing:.14em; text-transform:uppercase; }
+  font-size:.78rem; }
 
 .occ-pics { display:grid; gap:.6rem; }
 .occ-pics .enq__thumb.is-loading img { opacity:0; }
@@ -1404,7 +1320,6 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
 .occ-pics__status:empty { display:none; }
 
 /* Locked because a cake for this date is already being made. */
-.occ-card__locked { color:#e7a17a; font-size:.74rem; line-height:1.5; }
 .ocard__locked { color:#e7a17a; font-size:.76rem; line-height:1.5; }
 
 /* Plain questions instead of one long run of fields. */
@@ -1502,7 +1417,7 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
 @media (prefers-reduced-motion: reduce) {
   .sheet, .sheet__inner, .modal__sheet { transition:none; animation:none; }
 }
-.account-intro { color:var(--cream-soft); max-width:62ch; margin:-0.6rem 0 1.6rem; font-size:.92rem; }
+.account-intro { max-width:56ch; margin:0 0 1.2rem; color:var(--muted); font-size:.98rem; line-height:1.55; }
 .account-card,.account-event { display:flex; align-items:center; justify-content:space-between; gap:1.2rem; padding:1.3rem; border:1px solid var(--line); background:var(--bg-2); border-radius:6px; }
 .account-card h3,.account-event h3 { font-size:1.25rem; margin:.2rem 0; }.account-card p,.account-event p { color:var(--cream-soft); font-size:.88rem; }
 /* Cards: raised surface, date plate, gold sheen on hover. */
@@ -1519,8 +1434,8 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
 .ecard__date { display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:62px;
   padding:.6rem .55rem; border-radius:11px; background:rgba(212,175,55,.07); border:1px solid rgba(212,175,55,.2); }
 .ecard__date b { font-family:'Fraunces',serif; font-size:1.55rem; font-weight:400; color:var(--gold); line-height:1; }
-.ecard__date span { font-size:.58rem; letter-spacing:.16em; text-transform:uppercase; color:var(--cream); margin-top:.3rem; }
-.ecard__date i { font-style:normal; font-size:.54rem; letter-spacing:.1em; color:var(--muted); margin-top:.15rem; }
+.ecard__date span { font-size:.85rem; color:var(--cream); margin-top:.2rem; line-height:1.2; }
+.ecard__date i { font-style:normal; font-size:.78rem; color:var(--muted); line-height:1.3; }
 .ecard--date .ecard__date { border-style:dashed; background:rgba(212,175,55,.04); }
 .ecard__body h3 { font-size:1.2rem; margin:0 0 .1rem; }
 .ecard__note { color:var(--cream-soft); font-size:.85rem; margin:0; }
@@ -1550,8 +1465,8 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
 .account-signout { margin-top:1rem; }
 .secblock { max-width:520px; padding-top:2rem; margin-top:2rem; border-top:1px solid var(--line-soft); }
 .secblock:first-of-type { padding-top:0; margin-top:0; border-top:0; }
-.secblock__title { font-family:'Fraunces',serif; font-size:1.35rem; font-weight:400; color:var(--cream); }
-.secblock__hint { margin:.5rem 0 1.4rem; color:var(--muted); font-size:.86rem; line-height:1.6; max-width:52ch; }
+.secblock__title { font-family:'Fraunces',serif; font-size:1.05rem; font-weight:400; color:var(--cream); }
+.secblock__hint { margin:.3rem 0 1.1rem; color:var(--muted); font-size:.95rem; line-height:1.55; max-width:52ch; }
 .secblock__hint:empty { display:none; }
 
 /* Show/hide sits over the field's own underline, so the label stays a label and
@@ -1595,7 +1510,7 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
 /* An order is a commitment: solid edge, status chips, money. */
 .account-card--order { border-left:2px solid var(--gold); }
 .chips { display:flex; flex-wrap:wrap; gap:.4rem; margin:.5rem 0 .4rem; }
-.chip { font-style:normal; font-size:.64rem; letter-spacing:.14em; text-transform:uppercase;
+.chip { font-style:normal; font-size:.85rem;
   padding:.28rem .6rem; border-radius:100px; border:1px solid var(--line); color:var(--cream-soft); }
 .chip--baking, .chip--ready { border-color:rgba(212,175,55,.6); color:var(--gold); }
 .chip--completed { border-color:rgba(122,180,130,.5); color:#8fca97; }
@@ -1629,14 +1544,14 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
 @media (prefers-reduced-motion: reduce) {
   .account-card__actions button, .ecard__actions button, .account-card__actions button, .ecard__actions button::before { transition:none; }
 }
-.account-empty { color:var(--muted); padding:2rem; border:1px dashed var(--line); text-align:center; }
+.account-empty { padding:.6rem 0; color:var(--muted); }
 .account-profile { display:grid; gap:1rem; max-width:760px; }
 .account-profile-photo { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:1rem; padding:1rem 0; border-bottom:1px solid var(--line-soft); }
 .account-profile-photo__avatar { display:grid; width:86px; height:86px; place-items:center; overflow:hidden; border:1px solid rgba(212,175,55,.58); border-radius:50%; color:var(--gold); background:radial-gradient(circle at 35% 25%, rgba(212,175,55,.15), rgba(11,10,8,.8)); font-family:'Fraunces',serif; font-size:1.45rem; }
 .account-profile-photo__avatar > * { grid-area:1 / 1; }
 .account-profile-photo__avatar img { width:100%; height:100%; object-fit:cover; }
 .account-profile-photo p { margin:.35rem 0 .75rem; color:var(--cream-soft); font-size:.8rem; line-height:1.55; }
-.account-profile-photo__choose { position:relative; display:inline-flex; min-height:38px; align-items:center; border-bottom:1px solid rgba(212,175,55,.42); color:var(--gold); font-size:.7rem; letter-spacing:.14em; text-transform:uppercase; cursor:pointer; }
+.account-profile-photo__choose { position:relative; display:inline-flex; min-height:38px; align-items:center; border-bottom:1px solid rgba(212,175,55,.42); color:var(--gold); font-size:.95rem; cursor:pointer; }
 .account-profile-photo__choose::after { content:''; position:absolute; right:0; bottom:-1px; left:0; height:1px; background:var(--gold); transform:scaleX(0); transform-origin:left; transition:transform .4s var(--ease); }
 .account-profile-photo__choose:hover::after, .account-profile-photo__choose:focus-within::after { transform:scaleX(1); }
 .account-profile-photo__choose input { position:fixed; width:1px; height:1px; overflow:hidden; opacity:0; pointer-events:none; }
@@ -1678,7 +1593,7 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
 @media (prefers-reduced-motion: reduce) {
   .pref__box, .pref__box::before, .pref__box::after { transition:none; }
 }
-@media(max-width:700px){.account-card,.account-event,.account-welcome,.account-section-head{align-items:flex-start;flex-direction:column}.account-event time{min-width:0}.account-card__actions{justify-content:flex-start}.account-tabs{margin-top:1.5rem}}
+
 
 /* ============================================================
    Cinematic enquiry overlay
@@ -1997,13 +1912,7 @@ html.enq-open, body.enq-open { overflow: hidden; }
   .workfilter__btn { flex: 0 0 auto; min-height: 44px; }
   .mcarousel__track { overscroll-behavior-inline: contain; }
   .cards.is-carousel { overscroll-behavior-inline: contain; }
-  .cselect__panel { max-height: min(50dvh, 360px); }
-  .account-tabs { overscroll-behavior-inline: contain; scroll-padding-inline: 1rem; }
-  .account-tabs button { min-height: 44px; }
   .cal { width: 100%; }
-  .cal__nav, .cal__month { min-width: 44px; min-height: 44px; }
-  .calpick__years button { width: 44px; height: 44px; }
-  .calpick__months button, .calpick__today { min-height: 40px; }
   .sheet__inner { max-height: min(82dvh, 620px); padding-bottom: max(1.45rem, calc(var(--safe-bottom) + 1rem)); }
   .modal { padding: max(1rem, var(--safe-top)) max(1rem, var(--safe-right)) max(1rem, var(--safe-bottom)) max(1rem, var(--safe-left)); }
   .enq__bar { padding-top: max(1rem, var(--safe-top)); padding-right: max(1.2rem, var(--safe-right)); padding-left: max(1.2rem, var(--safe-left)); }

@@ -1824,3 +1824,23 @@ deprecation notice confirming this. The publish action is a Console-only, human 
   allowed in the website security header, where it used to be blocked.
 - Timers: an enquiry without a saved date is raised once instead of every hour, and a reminder that
   was delivered or bounced is not sent again when the daily check is run twice.
+
+### 01/12/2026 Branded fields, simpler account page, invoices and analytics (Claude)
+
+- `brand-fields.js` draws the site's own calendar over every `input[type="date"]` (the field stays
+  underneath, so forms read it as before) and says missing answers under the field. Anything that
+  renders a date field later must call `window.hclEnhanceDates(container)`, next to
+  `hclEnhanceSelects`. Scroll bars, drop-downs and button letters are branded in `styles.css`.
+- Account page: four tabs (Overview, Dates, Orders, Account). `TAB_FOR` in `account.js` maps the old
+  eight names, so links already in emails still work. Overview had stopped showing anything because
+  it called a function that no longer existed.
+- "Send this enquiry" under "Order this again" opened a blank enquiry instead of sending. A button
+  that sends its own form is now left alone by the enquiry shortcut. A note typed there is added to
+  the date's notes and no longer replaces them.
+- The list of sent messages flags only real problems and uses plain names.
+- Command Centre: `BrandDate` is the one calendar. A saved invoice shows on the list at once, and
+  `lib/saveFile.ts` saves it to the device instead of opening it. An iPhone asks once, and an app on
+  the home screen uses the share sheet, because Apple allows nothing else.
+- Analytics: line graphs, date periods, own dates, comparison with the period before, tables and a
+  figures file. Days are South African days, history over 1 000 rows is read in parts, and no names
+  or contact details are read.

@@ -1,96 +1,67 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import AnalyticsDesk from "@/components/AnalyticsDesk";
+import { sastDay, type Facts } from "@/lib/analytics";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 
 export const dynamic = "force-dynamic";
 
-interface BarPoint { label: string; value: number }
-
-function Bars({ points, format = (value: number) => String(value) }: { points: BarPoint[]; format?: (value: number) => string }) {
-  const max = Math.max(...points.map((point) => point.value), 1);
-  return (
-    <div className="analytics-bars">
-      {points.map((point) => (
-        <div key={point.label}>
-          <span>{point.label}</span>
-          <i><b style={{ width: `${(point.value / max) * 100}%` }} /></i>
-          <strong>{format(point.value)}</strong>
-        </div>
-      ))}
-    </div>
-  );
+// The database answers with 1 000 rows at most, so a longer history is read in
+// parts. Only dates, amounts and types are read: no names or contact details.
+async function readAll(sb: SupabaseClient, table: string, columns: string, order: string) {
+  const rows: any[] = [];
+  for (let from = 0; from < 50_000; from += 1000) {
+    const { data, error } = await sb.from(table).select(columns).order(order, { ascending: true }).range(from, from + 999);
+    if (error) throw new Error(`${table}: ${error.message}`);
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
+  }
+  return rows;
 }
 
-function countBy(values: string[]) {
-  return Object.entries(values.reduce<Record<string, number>>((counts, value) => {
-    counts[value] = (counts[value] || 0) + 1;
-    return counts;
-  }, {})).sort((a, b) => b[1] - a[1]).map(([label, value]) => ({ label, value }));
+async function readFacts(): Promise<Facts> {
+  const sb = supabaseAdmin();
+  const [orders, customers, dates, invoices, sent, messages, reviews, logins, whatsapps, calls] = await Promise.all([
+    readAll(sb, "orders", "id, customer_id, cake_flavour, status, created_at, completed_at, occasion_date, delivery_or_collection, total_amount_zar, amount_paid_zar, member:circle_members ( occasion_type )", "id"),
+    readAll(sb, "customers", "id, created_at, email_consent, whatsapp_consent, auth_user_id", "id"),
+    readAll(sb, "circle_members", "id, created_at, occasion_type, recurring_yearly", "id"),
+    readAll(sb, "invoices", "id, issue_date, status, total_cents, amount_paid_cents", "id"),
+    readAll(sb, "reminder_log", "id, sent_at, reminder_type, status, channel", "id"),
+    readAll(sb, "email_messages", "id, created_at, direction", "id"),
+    readAll(sb, "community_reviews", "id, created_at, rating, source, status", "id"),
+    readAll(sb, "customer_login_activity", "customer_id, login_date", "login_date"),
+    readAll(sb, "whatsapp_reminders_due", "id, completed_at", "id"),
+    readAll(sb, "phone_call_reminders_due", "id, completed_at", "id"),
+  ]);
+  const flavour = (value: string | null) => (value ?? "").trim().replace(/\s+/g, " ").slice(0, 80);
+  return {
+    today: sastDay(new Date().toISOString()),
+    orders: orders.map((row) => ({
+      day: sastDay(row.created_at), done: sastDay(row.completed_at), event: row.occasion_date ?? "", status: row.status || "enquiry",
+      total: row.total_amount_zar == null ? null : Number(row.total_amount_zar), paid: Number(row.amount_paid_zar || 0), customer: row.customer_id ?? "",
+      occasion: row.member?.occasion_type ?? "", flavour: flavour(row.cake_flavour), collect: row.delivery_or_collection ?? "",
+    })),
+    customers: customers.map((row) => ({ day: sastDay(row.created_at), id: row.id, email: Boolean(row.email_consent), whatsapp: Boolean(row.whatsapp_consent), account: Boolean(row.auth_user_id) })),
+    dates: dates.map((row) => ({ day: sastDay(row.created_at), occasion: row.occasion_type ?? "", yearly: Boolean(row.recurring_yearly) })),
+    invoices: invoices.map((row) => ({ day: row.issue_date ?? "", status: row.status, total: Number(row.total_cents || 0), paid: Number(row.amount_paid_cents || 0) })),
+    sent: sent.map((row) => ({ day: sastDay(row.sent_at), type: row.reminder_type ?? "", status: row.status ?? "", channel: row.channel ?? "" })),
+    messages: messages.map((row) => ({ day: sastDay(row.created_at), inbound: row.direction === "inbound" })),
+    reviews: reviews.filter((row) => row.status !== "rejected").map((row) => ({ day: sastDay(row.created_at), rating: Number(row.rating), qr: row.source === "pamphlet_qr" })),
+    logins: logins.map((row) => ({ day: row.login_date ?? "" })),
+    tasks: [...whatsapps.map((row) => ({ day: sastDay(row.completed_at), kind: "whatsapp" as const })), ...calls.map((row) => ({ day: sastDay(row.completed_at), kind: "call" as const }))],
+  };
 }
 
 export default async function AnalyticsPage() {
-  const sb = supabaseAdmin();
-  const [{ data: customers }, { data: occasions }, { data: orders }] = await Promise.all([
-    sb.from("customers").select("id, created_at, email_consent, whatsapp_consent"),
-    sb.from("circle_members").select("occasion_type"),
-    sb.from("orders").select("id, customer_id, cake_flavour, status, created_at, total_amount_zar"),
-  ]);
-  const customerRows = customers || [];
-  const orderRows = orders || [];
-
-  const monthStarts = Array.from({ length: 12 }, (_, index) => {
-    const now = new Date();
-    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (11 - index), 1));
+  const facts = await readFacts().catch((cause) => {
+    console.error("analytics:", cause instanceof Error ? cause.message : "unknown");
+    return null;
   });
-  const customerGrowth = monthStarts.map((date) => ({
-    label: date.toLocaleDateString("en-ZA", { month: "short", timeZone: "UTC" }),
-    value: customerRows.filter((customer) => new Date(customer.created_at) <= new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0, 23, 59, 59))).length,
-  }));
-  const ordersByMonth = monthStarts.map((date) => ({
-    label: date.toLocaleDateString("en-ZA", { month: "short", timeZone: "UTC" }),
-    value: orderRows.filter((order) => {
-      const created = new Date(order.created_at);
-      return created.getUTCFullYear() === date.getUTCFullYear() && created.getUTCMonth() === date.getUTCMonth();
-    }).length,
-  }));
-  const occasionTypes = countBy((occasions || []).map((occasion) => occasion.occasion_type || "Other")).slice(0, 8);
-  const flavours = countBy(orderRows.map((order) => order.cake_flavour).filter(Boolean) as string[]).slice(0, 8);
-  const ordersPerCustomer = orderRows.reduce<Record<string, number>>((counts, order) => {
-    if (order.customer_id) counts[order.customer_id] = (counts[order.customer_id] || 0) + 1;
-    return counts;
-  }, {});
-  const orderingCustomers = Object.values(ordersPerCustomer).length;
-  const repeatCustomers = Object.values(ordersPerCustomer).filter((count) => count > 1).length;
-  const repeatRate = orderingCustomers ? Math.round((repeatCustomers / orderingCustomers) * 100) : 0;
-  const activeOrders = orderRows.filter((order) => order.status !== "completed").length;
-  const quotedValue = orderRows.reduce((sum, order) => sum + Number(order.total_amount_zar || 0), 0);
-  const emailConsent = customerRows.filter((customer) => customer.email_consent).length;
-  const whatsappConsent = customerRows.filter((customer) => customer.whatsapp_consent).length;
-  const money = new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR", maximumFractionDigits: 0 });
-
   return (
-    <div className="admin-page max-w-[1500px] mx-auto">
-      <div className="page-heading"><p className="eyebrow">Business view</p><h1>Analytics</h1><p className="text-creamSoft mt-2">Customers, orders and the celebrations shaping the kitchen.</p></div>
-
-      <section className="analytics-metrics mt-6">
-        <article><span>Total customers</span><strong>{customerRows.length}</strong><small>{customerGrowth.at(-1)?.value || 0} to date</small></article>
-        <article><span>Orders recorded</span><strong>{orderRows.length}</strong><small>{activeOrders} active</small></article>
-        <article><span>Repeat rate</span><strong>{repeatRate}%</strong><small>{repeatCustomers} repeat customers</small></article>
-        <article><span>Quoted order value</span><strong>{money.format(quotedValue)}</strong><small>Across recorded orders</small></article>
-      </section>
-
-      <div className="analytics-grid mt-5">
-        <section className="surface-card analytics-panel analytics-panel--wide"><div><p className="eyebrow">Growth</p><h2>Customers over time</h2></div><Bars points={customerGrowth} /></section>
-        <section className="surface-card analytics-panel"><div><p className="eyebrow">Demand</p><h2>Orders by month</h2></div><Bars points={ordersByMonth} /></section>
-        <section className="surface-card analytics-panel"><div><p className="eyebrow">Celebrations</p><h2>Popular occasions</h2></div>{occasionTypes.length ? <Bars points={occasionTypes} /> : <p className="analytics-empty">No occasion data yet.</p>}</section>
-        <section className="surface-card analytics-panel"><div><p className="eyebrow">Taste</p><h2>Popular flavours</h2></div>{flavours.length ? <Bars points={flavours} /> : <p className="analytics-empty">Flavours will appear once they are added to orders.</p>}</section>
-        <section className="surface-card analytics-panel consent-panel">
-          <div><p className="eyebrow">Permissions</p><h2>Reminder consent</h2></div>
-          <div className="consent-ring-grid">
-            <div style={{ "--percent": `${customerRows.length ? Math.round(emailConsent / customerRows.length * 100) : 0}%` } as React.CSSProperties}><i><strong>{emailConsent}</strong><span>Email</span></i></div>
-            <div style={{ "--percent": `${customerRows.length ? Math.round(whatsappConsent / customerRows.length * 100) : 0}%` } as React.CSSProperties}><i><strong>{whatsappConsent}</strong><span>WhatsApp</span></i></div>
-          </div>
-          <p>{customerRows.length - emailConsent} customers have email reminders off. {customerRows.length - whatsappConsent} have WhatsApp reminders off.</p>
-        </section>
-      </div>
+    <div className="admin-page max-w-[1400px] mx-auto">
+      <div className="page-heading"><p className="eyebrow">Business view</p><h1>Analytics</h1></div>
+      {facts
+        ? <AnalyticsDesk facts={facts} />
+        : <div role="alert" className="surface-card p-6 mt-6"><p className="text-creamSoft">The figures could not be loaded. Nothing has been changed. Please refresh the page, and tell Atlas if it keeps happening.</p></div>}
     </div>
   );
 }

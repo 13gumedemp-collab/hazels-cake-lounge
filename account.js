@@ -485,7 +485,7 @@ async function loadAccount(session, version) {
       .eq('customer_id', customer.id).order('sent_at', { ascending: false }).limit(100),
   ]);
   if (version !== authLoadVersion) return;
-  sentLog = sentRes.data || [];
+  sentLog = forCustomer(sentRes.data);
   occasions = datesRes.data || [];
   orders = ordersRes.data || [];
   doneChecking(); authBox.hidden = true; dashboard.hidden = false;
@@ -686,6 +686,10 @@ function itemsByDate() {
 
 let calPicker = false;
 
+const CHEVRON_LEFT = '<svg viewBox="0 0 8 14" width="8" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M7 1L1 7l6 6"/></svg>';
+const CHEVRON_RIGHT = '<svg viewBox="0 0 8 14" width="8" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>';
+const CARET = '<svg viewBox="0 0 14 8" width="10" height="6" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg>';
+
 // Tapping a day asks what the day is for before sending them anywhere, because
 // a calendar date means two different things here: a free reminder, or a cake.
 let choiceDate = null;
@@ -735,47 +739,27 @@ function closeDayChoice() {
 function monthPicker(year, month) {
   return `<div class="calpick">
     <div class="calpick__years">
-      <button type="button" data-cal-year="${year - 1}" aria-label="Previous year">&#8249;</button>
+      <button type="button" data-cal-year="${year - 1}" aria-label="Previous year">${CHEVRON_LEFT}</button>
       <b>${year}</b>
-      <button type="button" data-cal-year="${year + 1}" aria-label="Next year">&#8250;</button>
+      <button type="button" data-cal-year="${year + 1}" aria-label="Next year">${CHEVRON_RIGHT}</button>
     </div>
     <div class="calpick__months">${MONTHS.map((m, i) => `<button type="button" class="${i === month ? 'is-active' : ''}" data-cal-month="${i}">${m.slice(0, 3)}</button>`).join('')}</div>
     <button type="button" class="calpick__today" data-cal-today>Back to this month</button>
   </div>`;
 }
 
-// The panel beside the calendar on desktop: who they are, what is coming, and
-// what the two colours of heartbeat mean.
-function renderCalSide(map) {
+// What the marks on the grid mean, in one line under it.
+function renderCalSide() {
   const side = $('#calSide');
   if (!side) return;
-  const todayKey = ymd(new Date());
-  const first = customer?.first_name || String(customer?.full_name || '').trim().split(/\s+/)[0] || 'there';
-  const upcomingDates = occasions.filter((o) => String(o.occasion_date) >= todayKey).length;
-  const openOrders = orders.filter((o) => o.status !== 'completed').length;
-  const nextKey = [...map.keys()].filter((k) => k >= todayKey).sort()[0];
-  const nextItem = nextKey ? (map.get(nextKey) || [])[0] : null;
-
+  const undated = undatedOrders();
   side.innerHTML = `
-    <p class="page-hero__eyebrow">Your Cake Calendar</p>
-    <h3 class="calside__title">Good to see you, ${safe(first)}.</h3>
-    <p class="calside__body">This is where your saved dates and orders live. Add anything you would rather not forget and I will remember it for you.</p>
-    <dl class="calside__stats">
-      <div><dt>Cakes on the go</dt><dd>${openOrders}</dd></div>
-      <div><dt>Dates saved</dt><dd>${upcomingDates}</dd></div>
-    </dl>
-    ${nextItem ? `<p class="calside__next" style="--accent:${accentFor(nextItem.occasion_type)}">
-      <span><i class="calside__dot" aria-hidden="true"></i>Next up</span>
-      <b>${safe(nextItem.title)}</b>
-      <i class="calside__when">${safe(pretty(nextKey))}</i>
-    </p>` : ''}
     <ul class="callegend">
-      <li><i class="cal__pip cal__pip--order"></i>A cake order</li>
-      <li><i class="cal__pip cal__pip--date"></i>A saved date from the Occasion Book</li>
+      <li><i class="cal__pip cal__pip--order"></i>Cake order</li>
+      <li><i class="cal__pip cal__pip--date"></i>Saved date</li>
       <li><i class="callegend__today"></i>Today</li>
     </ul>
-    ${undatedOrders() ? `<p class="calside__hint">${undatedOrders()} ${undatedOrders() === 1 ? 'cake has' : 'cakes have'} no date agreed yet, so ${undatedOrders() === 1 ? 'it does' : 'they do'} not appear on the grid. You will find ${undatedOrders() === 1 ? 'it' : 'them'} under Orders.</p>` : ''}
-    <p class="calside__hint">Reminders arrive a month, two weeks and a week before. Nothing is booked.</p>`;
+    ${undated ? `<p class="calside__hint">${undated} ${undated === 1 ? 'cake has' : 'cakes have'} no date agreed yet. See Orders.</p>` : ''}`;
 }
 
 function renderCalendar() {
@@ -811,15 +795,15 @@ function renderCalendar() {
   $('#accountCalendar').innerHTML = `
     <div class="cal">
       <div class="cal__head">
-        <button type="button" class="cal__nav" data-cal-step="-1" aria-label="Previous month">&#8249;</button>
-        <button type="button" class="cal__month" data-cal-picker aria-expanded="${calPicker}" aria-label="Jump to another month">${MONTHS[month]} ${year}</button>
-        <button type="button" class="cal__nav" data-cal-step="1" aria-label="Next month">&#8250;</button>
+        <button type="button" class="cal__nav" data-cal-step="-1" aria-label="Previous month">${CHEVRON_LEFT}</button>
+        <button type="button" class="cal__month" data-cal-picker aria-expanded="${calPicker}" aria-label="${MONTHS[month]} ${year}, choose another month">${MONTHS[month]} ${year}${CARET}</button>
+        <button type="button" class="cal__nav" data-cal-step="1" aria-label="Next month">${CHEVRON_RIGHT}</button>
         ${calPicker ? monthPicker(year, month) : ''}
       </div>
       <div class="cal__grid">${DOW.map((d) => `<span class="cal__dow">${d}</span>`).join('')}${cells.join('')}</div>
     </div>
 `;
-  renderCalSide(map);
+  renderCalSide();
 }
 
 // ---- Drag a saved date onto another day -----------------------------------
@@ -925,7 +909,7 @@ const isLocked = (o) => LOCKED_STATUSES.includes(o?.status);
 const lockingOrder = (memberId) => orders.find((o) => o.circle_member_id === memberId && isLocked(o));
 
 // Said the same way wherever a lock is explained.
-const lockReason = (o) => `${statusLabel(o.status) === 'Deposit paid' ? 'This cake is confirmed' : `This cake is ${statusLabel(o.status).toLowerCase()}`}, so it cannot be changed here for now. Reply to any email from me and I will sort it out. It opens up again once the cake is collected.`;
+const lockReason = (o) => `${statusLabel(o.status) === 'Deposit paid' ? 'This cake is confirmed' : `This cake is ${statusLabel(o.status).toLowerCase()}`}, so this date is locked until you collect it. Reply to any email from me to change it.`;
 
 const MAX_PICTURES = 6;
 
@@ -956,9 +940,9 @@ const rand = (n) => `R${Number(n || 0).toLocaleString('en-ZA', { minimumFraction
 // ---- Overview -------------------------------------------------------------
 // The one screen that answers "is anything happening?" without reading a list.
 function renderOverview() {
-  const today = new Date().toISOString().slice(0, 10);
-  const upcoming = timeline().filter((i) => i.date >= today);
-  const next = upcoming[0];
+  const today = ymd(new Date());
+  const finished = new Set(orders.filter(isDone).map((o) => o.id));
+  const next = calendarItems().find((i) => i.date >= today && !(i.kind === 'order' && finished.has(i.id)));
 
   // Each occasion carries a quiet accent of its own, so a wedding does not look
   // like a birthday. Used as a hairline and a dot only, never as a fill.
@@ -974,29 +958,27 @@ function renderOverview() {
        </article>`
     : `<article class="ovnext ovnext--empty">
          <div class="ovnext__body">
-           <span class="ovnext__eyebrow">Nothing coming up</span>
-           <h3>Your diary is clear</h3>
-           <p>Save a birthday or an anniversary and I will remind you in good time, free, with no cake booked.</p>
+           <h3>Nothing coming up</h3>
+           <p>Save a birthday or an anniversary and I will remind you, free.</p>
          </div>
        </article>`;
 
   const live = orders.filter((o) => !isDone(o));
   const owing = orders.reduce((sum, o) => sum + owedOn(o), 0);
-  const cards = [
-    { n: upcoming.length, label: upcoming.length === 1 ? 'Date coming up' : 'Dates coming up', tab: 'calendar' },
-    { n: live.length, label: live.length === 1 ? 'Cake in the kitchen' : 'Cakes in the kitchen', tab: 'orders' },
-    { n: owing > 0 ? rand(owing) : 'Nothing due', label: owing > 0 ? 'Balance on your cakes' : 'Your balance', tab: 'payments' },
-    { n: occasions.length, label: occasions.length === 1 ? 'Date saved' : 'Dates saved', tab: 'dates' },
+  const rows = [
+    { label: 'Cakes in the kitchen', n: live.length, tab: 'orders' },
+    { label: 'Balance', n: owing > 0 ? rand(owing) : 'Nothing due', tab: 'orders' },
+    { label: 'Saved dates', n: occasions.length, tab: 'dates' },
   ];
-  $('#overviewStats').innerHTML = cards.map((c) => `
-    <button class="ovcard" type="button" data-goto-tab="${c.tab}">
-      <b>${safe(c.n)}</b><span>${safe(c.label)}</span>
+  $('#overviewStats').innerHTML = rows.map((r) => `
+    <button class="ovrow" type="button" data-goto-tab="${r.tab}">
+      <span>${safe(r.label)}</span><b>${safe(r.n)}</b>${CHEVRON_RIGHT}
     </button>`).join('');
 }
 
 // "in 3 days" reads better than a date the reader has to subtract from today.
 function daysAway(date) {
-  const days = Math.round((new Date(date + 'T00:00:00') - new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00')) / 86400000);
+  const days = Math.round((new Date(date + 'T00:00:00') - new Date(ymd(new Date()) + 'T00:00:00')) / 86400000);
   if (days <= 0) return ', today';
   if (days === 1) return ', tomorrow';
   if (days < 31) return `, in ${days} days`;
@@ -1005,47 +987,33 @@ function daysAway(date) {
 
 // ---- Payments -------------------------------------------------------------
 function renderPayments() {
-  const quoted = orders.filter((o) => o.total_amount_zar != null);
   const owing = orders.reduce((sum, o) => sum + owedOn(o), 0);
   const awaiting = orders.filter((o) => o.total_amount_zar == null && !isDone(o)).length;
-
   // Nothing is charged through this site and no one is chased for money here.
-  // Payment is agreed on the phone when we talk the cake through, so this is a
-  // record of where things stand, not a demand.
-  $('#paymentsSummary').innerHTML = `
-    <div class="paytotal ${owing > 0 ? 'paytotal--due' : ''}">
-      <span>${owing > 0 ? 'Your balance across all your cakes' : 'Your balance'}</span>
-      <b>${owing > 0 ? rand(owing) : 'Nothing due'}</b>
-      <em>${awaiting
-        ? `${awaiting} ${awaiting === 1 ? 'cake is' : 'cakes are'} still waiting on a quote from me. I will phone you to talk it through before anything is owed.`
-        : 'We agree payment on the phone when we talk your cake through. Nothing is ever charged through this site.'}</em>
-    </div>`;
-
-  $('#paymentsList').innerHTML = quoted.length ? quoted.map((o) => {
-    const title = orderTitle(o);
-    const total = Number(o.total_amount_zar || 0);
-    const paid = Number(o.amount_paid_zar || 0);
-    const owed = owedOn(o);
-    const pct = total ? Math.min(100, (paid / total) * 100).toFixed(0) : 0;
-    return `<article class="ecard ecard--order">
-      ${dateBlock(o.occasion_date)}
-      <div class="ecard__body">
-        <h3>${safe(title)}</h3>
-        <p class="chips"><em class="chip chip--pay-${safe(o.payment_status || 'unpaid')}">${safe(paymentLabel(o.payment_status))}</em></p>
-        <p class="account-card__note">${rand(paid)} paid of ${rand(total)}${owed > 0 ? `, ${rand(owed)} left on your balance` : '. Settled, thank you'}</p>
-        <span class="bar"><i style="width:${pct}%"></i></span>
-      </div>
-      <div class="ecard__actions">
-        ${o.invoice_path ? `<button data-file="invoice" data-order="${o.id}">Invoice</button>` : ''}
-        ${o.receipt_path ? `<button data-file="receipt" data-order="${o.id}">Receipt</button>` : ''}
-      </div>
-    </article>`;
-  }).join('') : empty('Nothing to pay yet. Once I have quoted a cake it will appear here with its invoice.');
+  // Each order below carries its own amounts, invoice and receipt.
+  $('#paymentsSummary').innerHTML = orders.length ? `
+    <p class="balance"><span>Balance</span><b>${owing > 0 ? rand(owing) : 'Nothing due'}</b></p>
+    <p class="account-intro">${awaiting
+      ? 'I will phone you with your quote before anything is owed.'
+      : 'We agree payment on the phone. Nothing is charged on this site.'}</p>` : '';
 }
 
 // ---- Sent log -------------------------------------------------------------
 // reminder_type is a template name. Customers should never see a template name.
 const SENT_LABELS = {
+  one_month: 'Reminder, one month before',
+  two_weeks: 'Reminder, two weeks before',
+  one_week: 'Reminder, one week before',
+  birthday_surprise: 'A birthday wish',
+  post_celebration: 'After your celebration',
+  circle_followup: 'Occasion Book follow up',
+  circle_member_added: 'Date saved',
+  yearly_summary: 'Your year ahead',
+  enquiry_acknowledgement: 'Enquiry received',
+  conversation_reply: 'A reply from Hazel',
+  invoice: 'Your invoice',
+  memory_card: 'A memory of your cake',
+  // Older names, kept so past messages still read properly.
   reminder_1_month: 'Reminder, one month before',
   reminder_2_weeks: 'Reminder, two weeks before',
   reminder_1_week: 'Reminder, one week before',
@@ -1055,13 +1023,15 @@ const SENT_LABELS = {
   invoice_delivery: 'Your invoice',
   order_confirmed: 'Order confirmed',
   order_ready: 'Your cake is ready',
-  memory_card: 'A memory of your cake',
-  circle_followup: 'Occasion Book follow up',
   welcome_occasion_book: 'Welcome to the Occasion Book',
   account_created: 'Account created',
 };
 const sentLabel = (t) => SENT_LABELS[t] || String(t || 'Message').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 const SENT_PAGE = 8;
+// Notes the system keeps for Hazel, and repeats it stopped, were never sent to
+// the customer, so they do not belong in their list.
+const forCustomer = (rows) => (rows || []).filter((r) => r.channel !== 'internal' && r.reminder_type !== 'followup_nudge' && r.status !== 'duplicate_skipped');
+const SENT_PROBLEMS = ['failed', 'bounced', 'complained', 'suppressed'];
 
 function renderSentLog() {
   const box = $('#sentLog');
@@ -1080,9 +1050,9 @@ function renderSentLog() {
   box.innerHTML = historicalNote + shown.map((s) => {
     // A failed or skipped send is the whole point of showing this list, so it
     // is stated plainly rather than quietly left out.
-    const state = s.status === 'sent' ? '' : s.status === 'skipped'
+    const state = s.status === 'skipped'
       ? '<em class="chip chip--muted">Not sent, you had opted out</em>'
-      : '<em class="chip chip--fail">Earlier delivery issue</em>';
+      : SENT_PROBLEMS.includes(s.status) ? '<em class="chip chip--fail">Not delivered</em>' : '';
     return `<div class="sentrow">
       <div class="sentrow__main">
         <strong>${safe(sentLabel(s.reminder_type))}</strong>
@@ -1133,10 +1103,9 @@ function renderAll() {
     return `<article class="ocard">
       <header class="ocard__top">
         <div class="ocard__head">
-          <p class="ocard__for">${o.occasion_date ? `For ${safe(pretty(o.occasion_date))}` : 'Date still to agree'}</p>
+          <p class="ocard__for">${o.occasion_date ? safe(pretty(o.occasion_date)) : 'Date still to agree'}</p>
           <h3>${safe(orderTitle(o))}</h3>
         </div>
-        <em class="ocard__status chip--${safe(o.status || 'enquiry')}">${safe(statusLabel(o.status))}</em>
       </header>
       ${stageRail(o)}
       ${money}
@@ -1161,8 +1130,9 @@ function renderAll() {
     $('#historyCount').textContent = history.length || '';
     $('#accountOrders').innerHTML = showing.length ? showing.map(orderCard).join('')
       : empty(orderTab === 'history'
-        ? 'No finished cakes yet. Once a cake is collected it moves here, and you can order it again in one tap.'
-        : 'Nothing in the kitchen right now. When you send an enquiry it will appear here, and you can follow it from quote to collection.');
+        ? 'No finished cakes yet.'
+        : 'Nothing in the kitchen right now.');
+    window.hclEnhanceDates?.($('#accountOrders'));
   });
 
   part('dates', renderDates);
@@ -1199,20 +1169,17 @@ function occasionCard({ o, when, past }) {
   if (editingDate === o.id) return dateEditor(o);
   const locked = lockingOrder(o.id);
   const soon = !past && when && Math.round((new Date(`${when}T00:00:00`) - new Date(`${ymd(new Date())}T00:00:00`)) / 86400000) <= 30;
+  const year = when && when.slice(0, 4) !== ymd(new Date()).slice(0, 4) ? ` ${when.slice(0, 4)}` : '';
   return `
   <article class="occ-card${past ? ' occ-card--past' : ''}${soon ? ' occ-card--soon' : ''}">
     <div class="occ-card__when">
       <b>${when ? Number(when.slice(8, 10)) : '&middot;'}</b>
-      <span>${when ? MONTHS[Number(when.slice(5, 7)) - 1].slice(0, 3) : 'TBC'}</span>
-      <i>${when ? when.slice(0, 4) : ''}</i>
+      <span>${when ? MONTHS[Number(when.slice(5, 7)) - 1].slice(0, 3) : 'TBC'}${year}</span>
     </div>
     <div class="occ-card__body">
-      <p class="occ-card__count">${safe(countdown(when))}</p>
       <h3>${safe(personLabel(o))}</h3>
-      <p class="occ-card__what">${safe(o.occasion_type)} &middot; ${o.recurring_yearly ? 'every year' : 'one time'}</p>
-      <p class="occ-card__note">${o.recurring_yearly
-        ? 'A month, two weeks and a week before, every year.'
-        : 'One reminder in good time before the day.'}</p>
+      <p class="occ-card__what">${safe(o.occasion_type)}, ${o.recurring_yearly ? 'every year' : 'one time'}</p>
+      <p class="occ-card__count">${safe(countdown(when))}</p>
     </div>
     <div class="occ-card__acts">
       ${locked
@@ -1296,7 +1263,7 @@ function renderDates() {
   const box = $('#accountDates');
   if (!box) return;
   if (!occasions.length) {
-    box.innerHTML = empty('No dates saved yet. Add the birthdays and anniversaries you never want to miss and I will remind you, free, with no cake booked.');
+    box.innerHTML = empty('No dates saved yet.');
     return;
   }
   const today = ymd(new Date());
@@ -1314,10 +1281,11 @@ function renderDates() {
   // buried underneath them.
   box.innerHTML = [
     upcoming.length ? `<div class="occgrid">${upcoming.map(occasionCard).join('')}</div>` : '',
-    past.length ? `<div class="subhead subhead--spaced"><h3>Already been and gone</h3><span>${past.length}</span></div>
+    past.length ? `<div class="subhead subhead--spaced"><h3>Past</h3><span>${past.length}</span></div>
       <div class="occgrid">${past.map(occasionCard).join('')}</div>` : '',
   ].filter(Boolean).join('');
   window.hclEnhanceSelects?.(box);
+  window.hclEnhanceDates?.(box);
 }
 
 const empty = (message) => `<p class="account-empty">${safe(message)}</p>`;
@@ -1531,7 +1499,7 @@ async function refreshData() {
     supabase.from('reminder_log').select('id,reminder_type,channel,status,sent_at,error_message')
       .eq('customer_id', customer.id).order('sent_at', { ascending: false }).limit(100),
   ]);
-  sentLog = sentRes.data || sentLog;
+  if (sentRes.data) sentLog = forCustomer(sentRes.data);
   occasions = datesRes.data || occasions;
   orders = ordersRes.data || orders;
   renderAll();
@@ -1557,7 +1525,10 @@ async function sendReorder(e) {
     // Keep the customer's change request with the occasion so Hazel sees it.
     const src = orders.find((o) => o.id === id);
     if (src?.circle_member) {
-      await supabase.from('circle_members').update({ notes: `Reorder request: ${note}` }).eq('person_name', src.circle_member.person_name).eq('customer_id', customer.id);
+      // Added to what is already written there, on this one date only.
+      const kept = occasions.find((x) => x.id === src.circle_member_id)?.notes;
+      await supabase.from('circle_members').update({ notes: [kept, `Reorder request: ${note}`].filter(Boolean).join('\n\n') })
+        .eq('id', src.circle_member_id).eq('customer_id', customer.id);
     }
   }
   reorderFor = null;
@@ -1961,26 +1932,27 @@ function moveTabInk() {
   tabs.style.setProperty('--tab-w', `${active.offsetWidth}px`);
 }
 
-// Fades the edges of the tab strip and shows the chevron while there is more of
-// it to reach. Measured rather than assumed: the strip only overflows on narrow
-// screens, and it stops overflowing the moment the phone is turned.
-function syncTabOverflow() {
-  const tabs = $('.account-tabs');
-  const wrap = $('.account-tabs-wrap');
-  if (!tabs || !wrap) return;
-  const max = tabs.scrollWidth - tabs.clientWidth;
-  wrap.classList.toggle('can-scroll-start', tabs.scrollLeft > 4);
-  wrap.classList.toggle('can-scroll-end', max > 4 && tabs.scrollLeft < max - 4);
-}
+const TAB_FOR = {
+  overview: 'overview', dates: 'dates', calendar: 'dates', orders: 'orders', payments: 'orders',
+  account: 'account', profile: 'account', notifications: 'account', sent: 'account', security: 'account', devices: 'account',
+};
 
 function showAccountTab(name) {
-  const button = $(`[data-account-tab="${name}"]`);
+  const tab = TAB_FOR[name];
+  const button = tab && $(`[data-account-tab="${tab}"]`);
   if (!button) return;
-  $$('[data-account-tab]').forEach((b) => b.classList.toggle('is-active', b === button));
-  $$('[data-account-panel]').forEach((p) => p.classList.toggle('is-active', p.dataset.accountPanel === name));
-  button.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  $$('[data-account-tab]').forEach((b) => {
+    b.classList.toggle('is-active', b === button);
+    if (b === button) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+  });
+  $$('[data-account-panel]').forEach((p) => p.classList.toggle('is-active', p.dataset.accountPanel === tab));
   moveTabInk();
-  syncTabOverflow();
+  // Asked for by name, so open that part and bring it into view.
+  const section = $(`[data-account-section="${name}"]`);
+  if (section) {
+    section.open = true;
+    requestAnimationFrame(() => section.scrollIntoView({ block: 'start', behavior: REDUCED ? 'auto' : 'smooth' }));
+  }
 }
 
 $$('[data-account-tab]').forEach((button) => button.addEventListener('click', () => showAccountTab(button.dataset.accountTab)));
@@ -1995,13 +1967,10 @@ document.addEventListener('click', (e) => {
   const jump = e.target.closest('[data-goto-tab]');
   if (jump) showAccountTab(jump.dataset.gotoTab);
 });
-addEventListener('resize', () => { moveTabInk(); syncTabOverflow(); });
-$('.account-tabs')?.addEventListener('scroll', syncTabOverflow, { passive: true });
-// The smooth scrollIntoView above lands a moment after the click, and the web
-// fonts can change the strip's width after first paint, so settle it twice.
-syncTabOverflow();
-addEventListener('load', syncTabOverflow);
-setTimeout(syncTabOverflow, 600);
+addEventListener('resize', moveTabInk);
+// The web fonts can change the tab widths after first paint.
+addEventListener('load', moveTabInk);
+setTimeout(moveTabInk, 600);
 void initialiseGoogleSignIn();
 $$('[data-auth-tab]').forEach((b) => b.addEventListener('click', () => {
   clearRecoveryState();

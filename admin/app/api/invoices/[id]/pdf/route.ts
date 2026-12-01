@@ -28,7 +28,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   });
   return new NextResponse(Buffer.from(bytes), {
     headers: {
-      "Content-Type": "application/pdf",
+      // Phones open a PDF in a viewer even when it is asked to be saved. Sent as
+      // a plain file with a .pdf name, it is saved instead.
+      "Content-Type": "application/octet-stream",
       "Content-Disposition": `attachment; filename="${number}.pdf"`,
       "Cache-Control": "private, no-store",
     },

@@ -5,6 +5,7 @@ import {
   OCCASIONS, RELATIONSHIPS, OCCASION_OTHER, optionsHtml, repeatsByDefault,
   escapeHtml, occasionBlockHtml,
 } from './occasions.js';
+import { enhanceDates } from './brand-fields.js';
 import { createClient } from '@supabase/supabase-js';
 import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './storefront-config.js';
 
@@ -471,7 +472,24 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
       else { label.textContent = placeholder; label.classList.add('is-placeholder'); }
       [...list.children].forEach((c) => c.classList.toggle('is-active', c.dataset.value === v));
     };
-    const open = () => { wrap.classList.add('open'); trigger.setAttribute('aria-expanded', 'true'); };
+    const open = () => {
+      $$('.cselect.open').forEach((w) => { if (w !== wrap) { w.classList.remove('open'); $('.cselect__trigger', w)?.setAttribute('aria-expanded', 'false'); } });
+      // Never taller than the room there is, and upwards when that is where the
+      // room is, so the last choices are not pushed off the bottom of the screen.
+      const box = trigger.getBoundingClientRect();
+      const height = window.visualViewport?.height ?? innerHeight;
+      // The enquiry scrolls inside its own frame, which would cut the list off.
+      let frame = wrap.parentElement;
+      while (frame && frame !== document.body && getComputedStyle(frame).overflowY === 'visible') frame = frame.parentElement;
+      const edge = frame && frame !== document.body ? frame.getBoundingClientRect() : { top: 0, bottom: height };
+      const below = Math.min(height, edge.bottom) - box.bottom - 24;
+      const above = box.top - Math.max(0, edge.top) - 24;
+      const up = below < 220 && above > below;
+      wrap.classList.toggle('cselect--up', up);
+      panel.style.maxHeight = Math.max(160, Math.min(440, up ? above : below)) + 'px';
+      panel.scrollTop = 0;
+      wrap.classList.add('open'); trigger.setAttribute('aria-expanded', 'true');
+    };
     function close() { wrap.classList.remove('open'); trigger.setAttribute('aria-expanded', 'false'); }
     trigger.addEventListener('click', (e) => { e.stopPropagation(); wrap.classList.contains('open') ? close() : open(); });
     document.addEventListener('click', (e) => { if (!wrap.contains(e.target)) close(); });
@@ -480,6 +498,7 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
     sync();
   };
   $$('select').forEach(enhanceSelect);
+  enhanceDates();
   // Selects rendered later (the account dashboard builds its own) must get the
   // same branded menu, otherwise the operating system draws a blue popup.
   window.hclEnhanceSelects = (root = document) => $$('select', root).forEach(enhanceSelect);
@@ -851,6 +870,7 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
 
     // Enhance the two dropdowns with the site's cinematic select.
     $$('select', overlay).forEach((s) => { try { enhanceSelect(s); } catch (e) {} });
+    enhanceDates(overlay);
     const odEl = $('[name="occasion_date"]', overlay); if (odEl) odEl.min = minDate();
 
     const setProgress = () => { fill.style.width = quickMode ? '100%' : ((current + 1) * 25) + '%'; };
@@ -1394,7 +1414,9 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
       if (!t) {
         // Fallback: any link or button clearly labelled as an enquiry opens the form.
         const c = e.target.closest('a, button');
-        if (c && !overlay.contains(c) && /\benqu(?:ire|iry)\b/i.test(c.textContent || '')) {
+        // A button that sends a form of its own is not a way into this one.
+        const sendsForm = c?.tagName === 'BUTTON' && c.form && c.type === 'submit';
+        if (c && !sendsForm && !overlay.contains(c) && /\benqu(?:ire|iry)\b/i.test(c.textContent || '')) {
           const href = c.getAttribute('href') || '';
           if (!/^(https?:|mailto:|tel:)/.test(href)) t = c;
         }
@@ -1720,6 +1742,7 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
         const rel = $('.occ-rel', node); if (rel) rel.innerHTML = optionsHtml(RELATIONSHIPS);
         const typ = $('.occ-type', node); if (typ) typ.innerHTML = optionsHtml(OCCASIONS);
         $$('select', node).forEach((s) => { try { enhanceSelect(s); } catch (e) {} });
+        enhanceDates(node);
         const d = $('.occ-date', node);
         if (d) {
           d.min = minDate();

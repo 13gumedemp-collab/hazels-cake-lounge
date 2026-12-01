@@ -1,6 +1,7 @@
 "use client";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import BrandDate from "@/components/BrandDate";
 import BrandSelect, { type BrandOption } from "@/components/BrandSelect";
 import { MoneyInput, QuantityInput } from "@/components/InvoiceFields";
 import InvoicePreview from "@/components/InvoicePreview";
@@ -11,6 +12,7 @@ import type { InvoiceSeller } from "@/lib/invoicePdf";
 import type { InvoiceSettings } from "@/lib/invoiceStore";
 import type { InvoiceTemplate } from "@/lib/invoiceTemplates";
 import { PRICE_GROUPS } from "@/lib/priceGuide";
+import { saveFile } from "@/lib/saveFile";
 
 export interface InvoiceRow {
   id: string; number: string; status: "issued" | "void"; bill_to_name: string; issue_date: string; total_cents: number; balance_cents: number;
@@ -40,27 +42,7 @@ function blankItem(key: number): ItemDraft { return { key, description: "", quan
 function isBlank(item: ItemDraft) { return !item.description.trim() && !item.unit_price.trim(); }
 const blankTemplate = { open: false, name: "", note: "", taken: false, failed: false };
 
-async function downloadInvoice(id: string, number: string): Promise<string> {
-  try {
-    const response = await fetch(`/api/invoices/${id}/pdf`);
-    if (!response.ok) {
-      const result = await response.json().catch(() => ({}));
-      return result.error || "The invoice could not be downloaded. Please try again.";
-    }
-    const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? `${number}.pdf`;
-    const url = URL.createObjectURL(await response.blob());
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = name;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    return "";
-  } catch {
-    return "The invoice could not be downloaded. Check your connection and try again.";
-  }
-}
+const downloadInvoice = (id: string, number: string) => saveFile(`/api/invoices/${id}/pdf`, `${number}.pdf`);
 
 export default function InvoiceDesk({ invoices, orders, customers, savedCustomers, templates, settings, seller, vatRate, startOrderId }: {
   invoices: InvoiceRow[]; orders: InvoiceOrder[]; customers: InvoiceCustomer[]; savedCustomers: SavedCustomer[]; templates: InvoiceTemplate[];
@@ -87,6 +69,9 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
   const [problem, setProblem] = useState<{ text: string; field?: string } | null>(null);
   const [formNote, setFormNote] = useState(startOrderId && !startOrder ? "That order could not be found, so this invoice starts empty." : "");
   const [saved, setSaved] = useState<{ id: string; number: string; already?: boolean; warnings: string[] } | null>(null);
+  // What was just done here, shown at once while the list is read again.
+  const [added, setAdded] = useState<InvoiceRow[]>([]);
+  const [voided, setVoided] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [voiding, setVoiding] = useState("");
   const [listNote, setListNote] = useState("");
@@ -104,6 +89,15 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
   }, []);
+  // Opening the list, or coming back to it, reads it again, so invoices made on
+  // another phone or computer are there too.
+  useEffect(() => {
+    if (view !== "saved") return;
+    router.refresh();
+    const back = () => { if (document.visibilityState === "visible") router.refresh(); };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [view, router]);
   function go(next: View, replace = false) {
     if (next === view && !replace) return;
     window.history[replace ? "replaceState" : "pushState"](null, "", window.location.pathname + (next === "new" ? "" : `#${next}`));
@@ -238,11 +232,19 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
         if (result.details_changed) router.refresh();
         return;
       }
-      const warnings = [await downloadInvoice(result.id, result.number), await rememberCustomer()].filter(Boolean);
-      setSaved({ id: result.id, number: result.number, already: result.already_created, warnings });
+      if (!result.already_created) {
+        const { value, totals } = parsed;
+        setAdded((list) => [{
+          id: result.id, number: result.number, status: "issued", bill_to_name: value.bill_to_name, issue_date: value.issue_date,
+          total_cents: totals.total_cents, balance_cents: totals.balance_cents,
+        }, ...list]);
+      }
+      setSaved({ id: result.id, number: result.number, already: result.already_created, warnings: [] });
       clearForm();
-      setListNote("");
+      setListNote(""); setSearch("");
       go("saved", true);
+      const warnings = (await Promise.all([downloadInvoice(result.id, result.number), rememberCustomer()])).filter(Boolean);
+      setSaved((current) => (current && current.id === result.id ? { ...current, warnings } : current));
       router.refresh();
     } catch {
       setProblem({ text: "The invoice may not have been saved. Check your connection, then press Save and download again. It will not be made twice." });
@@ -268,7 +270,7 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
       const response = await fetch(`/api/invoices/${row.id}/void`, { method: "POST" });
       const result = await response.json().catch(() => ({}));
       setListNote(response.ok ? `${row.number} is now void. Use Copy to make a corrected one.` : result.error || "The invoice was not changed.");
-      if (response.ok) { setVoiding(""); router.refresh(); }
+      if (response.ok) { setVoiding(""); setVoided((list) => [...list, row.id]); router.refresh(); }
     } catch { setListNote("The invoice was not changed. Check your connection and try again."); }
     finally { setBusy(""); }
   }
@@ -284,7 +286,9 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
   const problemLine = problem && <p id="invoice-problem" role="alert" className="inv-problem">{problem.text}</p>;
   const typing = customer === NEW_CUSTOMER || editCustomer;
   const term = search.trim().toLowerCase();
-  const shown = term ? invoices.filter((row) => `${row.number} ${row.bill_to_name}`.toLowerCase().includes(term)) : invoices;
+  const list = [...added.filter((row) => !invoices.some((entry) => entry.id === row.id)), ...invoices]
+    .map((row) => (voided.includes(row.id) ? { ...row, status: "void" as const } : row));
+  const shown = term ? list.filter((row) => `${row.number} ${row.bill_to_name}`.toLowerCase().includes(term)) : list;
 
   if (view === "preview" && !("error" in parsed)) {
     return (
@@ -338,7 +342,7 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
             )}
             <label className="inv-field"><span className="sr-only">Find by number or customer</span><input type="search" placeholder="Find by number or customer" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
             {listNote && <p role="status" className="inv-note">{listNote}</p>}
-            {shown.length === 0 ? <p className="inv-hint">{invoices.length ? "No invoices match that search." : "No invoices yet. The first one you save will appear here."}</p> : (
+            {shown.length === 0 ? <p className="inv-hint">{list.length ? "No invoices match that search." : "No invoices yet. The first one you save will appear here."}</p> : (
               <ul className="inv-list">
                 {shown.map((row) => (
                   <li key={row.id} className={`surface-card inv-row ${row.status === "void" ? "is-void" : ""}`}>
@@ -437,7 +441,7 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
                 <label className="inv-field"><span>Already paid</span><MoneyInput {...bad("amount_paid")} value={form.amount_paid} onChange={(value) => set("amount_paid", value)} /></label>
                 <div className="inv-field"><span>Payment due</span>
                   <BrandSelect label="Payment due" searchable={false} value={pickDate || !dueListed ? "pick" : form.due_date} options={[...dueChoices, { value: "pick", label: "Pick a date" }]} onChange={(value) => { setPickDate(value === "pick"); if (value !== "pick") set("due_date", value); }} />
-                  {(pickDate || !dueListed) && <input {...bad("due_date")} type="date" aria-label="Payment due date" min={form.issue_date} value={form.due_date} onChange={(event) => set("due_date", event.target.value)} />}
+                  {(pickDate || !dueListed) && <BrandDate label="Payment due date" field="due_date" invalid={problem?.field === "due_date"} describedBy={problem?.field === "due_date" ? "invoice-problem" : undefined} min={form.issue_date} value={form.due_date} onChange={(value) => set("due_date", value)} clearable />}
                 </div>
               </div>
               <details className="inv-more" open={moreOpen} onToggle={(event) => setMoreOpen(event.currentTarget.open)}>
@@ -445,7 +449,7 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
                 <div className="inv-grid">
                   <div className="inv-grid inv-grid--two">
                     <label className="inv-field"><span>Discount</span><MoneyInput {...bad("discount")} value={form.discount} onChange={(value) => set("discount", value)} /></label>
-                    <label className="inv-field"><span>Invoice date</span><input {...bad("issue_date")} type="date" value={form.issue_date} onChange={(event) => set("issue_date", event.target.value)} /></label>
+                    <div className="inv-field"><span>Invoice date</span><BrandDate label="Invoice date" field="issue_date" invalid={problem?.field === "issue_date"} describedBy={problem?.field === "issue_date" ? "invoice-problem" : undefined} value={form.issue_date} onChange={(value) => set("issue_date", value)} /></div>
                   </div>
                   <label className="inv-field"><span>Customer address</span><input {...bad("bill_to_address")} maxLength={300} value={form.bill_to_address} onChange={(event) => set("bill_to_address", event.target.value)} autoComplete="off" /></label>
                   <label className="inv-field"><span>Note on the invoice</span><textarea {...bad("notes")} rows={3} maxLength={600} value={form.notes} onChange={(event) => set("notes", event.target.value)} /></label>
