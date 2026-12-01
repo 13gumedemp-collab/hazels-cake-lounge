@@ -1,6 +1,7 @@
 const PATHS: Record<string, React.ReactNode> = {
   home: <path d="M4 11l8-7 8 7M6 10v9h12v-9" />,
   calendar: <><rect x="4" y="6" width="16" height="14" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /></>,
+  invoice: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z" /><path d="M9 8h6M9 12h6" /></>,
   kanban: <><rect x="4" y="4" width="5" height="16" rx="1" /><rect x="11" y="4" width="5" height="10" rx="1" /></>,
   people: <><circle cx="9" cy="8" r="3" /><path d="M3 20a6 6 0 0112 0M16 6a3 3 0 010 6M21 20a6 6 0 00-4-5.6" /></>,
   star: <path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3z" />,

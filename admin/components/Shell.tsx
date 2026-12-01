@@ -7,7 +7,7 @@ import Icon from "./Icon";
 import NotificationBell from "./NotificationBell";
 
 const GROUPS: { label: string; items: typeof NAV }[] = [
-  { label: "Today", items: NAV.filter((n) => ["/", "/orders", "/occasions"].includes(n.href)) },
+  { label: "Today", items: NAV.filter((n) => ["/", "/orders", "/occasions", "/invoices"].includes(n.href)) },
   { label: "People", items: NAV.filter((n) => ["/customers", "/community", "/whatsapp", "/messages", "/reminders"].includes(n.href)) },
   { label: "Insight", items: NAV.filter((n) => ["/analytics", "/pricing", "/settings"].includes(n.href)) },
 ];
@@ -137,7 +137,7 @@ export default function Shell({ counts, children }: { counts: Record<string, num
 
       {/* Mobile bottom nav */}
       <nav className="admin-bottom-nav lg:hidden fixed bottom-0 inset-x-0 z-30 grid grid-cols-5 backdrop-blur">
-        {NAV.slice(0, 5).map((item) => (
+        {NAV.filter((item) => ["/", "/occasions", "/orders", "/customers", "/community"].includes(item.href)).map((item) => (
           <Link key={item.href} href={item.href}
             className={`relative flex flex-col items-center gap-0.5 min-w-0 py-2.5 text-[9px] sm:text-[10px] ${active(item.href) ? "text-gold" : "text-muted"}`}>
             <Icon name={item.icon} className="w-5 h-5" />

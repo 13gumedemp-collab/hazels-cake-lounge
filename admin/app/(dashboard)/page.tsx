@@ -20,6 +20,11 @@ interface Stats {
 
 export default function Overview() {
   const [data, setData] = useState<Stats | null>(null);
+  // Only the real admin address is the live workspace; previews say so plainly.
+  const [live, setLive] = useState<boolean | null>(null);
+  useEffect(() => {
+    setLive(["admin.hazelscakelounge.co.za", "hazels-command-centre.vercel.app"].includes(window.location.hostname));
+  }, []);
 
   useEffect(() => {
     const load = () =>
@@ -44,7 +49,7 @@ export default function Overview() {
           <h1>{greeting()}, Hazel.</h1>
           <p>Everything moving through the kitchen, in one calm view.</p>
         </div>
-        <div className="dashboard-hero__status"><span /> Live workspace</div>
+        <div className="dashboard-hero__status"><span /> {live === null ? "" : live ? "Live workspace" : "Test workspace"}</div>
       </section>
 
       <section className="metric-grid grid grid-cols-2 lg:grid-cols-4 gap-3 mt-6">

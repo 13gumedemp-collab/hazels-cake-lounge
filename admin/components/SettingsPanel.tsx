@@ -1,6 +1,9 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import BrandSelect from "@/components/BrandSelect";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { messageGuide } from "@/lib/messageGuide";
 import ThemeToggle from "@/components/ThemeToggle";
 
 interface BusinessSettings {
@@ -24,7 +27,7 @@ const DEMO: Record<string, string> = {
   first_name: "Nomsa", customer_name: "Nomsa Dlamini", customer_email: "nomsa@example.com",
   customer_phone: "073 000 0000", person_name: "Lerato", occasion_type: "Birthday",
   occasion_date: "18 October 2026", business_name: "Hazel's Cake Lounge",
-  business_phone: "073 373 4234", business_email: "hello@hazelscakelounge.co.za",
+  business_phone: "073 373 4234", business_email: "hazelscakelounge@gmail.com",
   enquiry_url: "https://hazelscakelounge.co.za/contact.html", admin_dashboard_url: "https://admin.hazelscakelounge.co.za",
   sent_at: "31 August 2026 at 14:00",
 };
@@ -88,7 +91,18 @@ export default function SettingsPanel({ initialBusiness, initialReminders, initi
   const [savedTemplates, setSavedTemplates] = useState(initialTemplates);
   const [selectedName, setSelectedName] = useState(initialTemplates[0]?.template_name || "");
   const [busy, setBusy] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNoticeState] = useState<{ text: string; failed: boolean } | null>(null);
+  const setNotice = (text: string, failed = false) => setNoticeState(text ? { text, failed } : null);
+  const [codeSentTo, setCodeSentTo] = useState("");
+  const [code, setCode] = useState("");
+  const passwordForm = useRef<HTMLFormElement>(null);
+
+  // Messages clear themselves; a problem stays up longer so it can be read.
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNoticeState(null), notice.failed ? 9000 : 4000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
   // Nothing on this page is editable until it is asked for. Both forms hold
   // details that are expensive to change by accident: the address customers
   // reply to, and the words of every reminder that goes out.
@@ -98,6 +112,13 @@ export default function SettingsPanel({ initialBusiness, initialReminders, initi
   const [plainDraft, setPlainDraft] = useState("");
 
   const selected = templates.find((template) => template.template_name === selectedName);
+  const guide = messageGuide(selectedName);
+  const templateOptions = useMemo(() => {
+    const order = ["Reminders to customers", "Order and account emails to customers", "Alerts to Hazel", "Other"];
+    return templates
+      .map((template) => ({ value: template.template_name, label: messageGuide(template.template_name).title, hint: messageGuide(template.template_name).when, group: messageGuide(template.template_name).group }))
+      .sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
+  }, [templates]);
 
   // Switching template out of edit mode reloads the plain draft from the stored
   // body, so the box always opens on what is actually saved.
@@ -111,17 +132,24 @@ export default function SettingsPanel({ initialBusiness, initialReminders, initi
   const bodyForSave = mode === "plain" && editingTemplate ? plainToHtml(plainDraft, selected?.body || "") : (selected?.body || "");
   const preview = useMemo(() => previewHtml(bodyForSave, selected?.subject), [bodyForSave, selected?.subject]);
 
-  async function save(action: string, payload: Record<string, unknown>) {
+  async function send(action: string, payload: Record<string, unknown>) {
     setBusy(action); setNotice("");
-    const response = await fetch("/api/settings", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, ...payload }),
-    });
-    const result = await response.json().catch(() => ({}));
-    setBusy("");
-    setNotice(response.ok ? result.message || "Saved." : result.error || "That could not be saved.");
-    return response.ok;
+    try {
+      const response = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, ...payload }),
+      });
+      const result = await response.json().catch(() => ({}));
+      setNotice(response.ok ? result.message || "Saved." : result.error || "That could not be saved.", !response.ok);
+      return { ok: response.ok, result };
+    } catch {
+      setNotice("That could not be saved. Check your connection and try again.", true);
+      return { ok: false, result: {} as Record<string, unknown> };
+    } finally { setBusy(""); }
+  }
+  async function save(action: string, payload: Record<string, unknown>) {
+    return (await send(action, payload)).ok;
   }
 
   function updateTemplate(field: "subject" | "body", value: string) {
@@ -166,15 +194,24 @@ export default function SettingsPanel({ initialBusiness, initialReminders, initi
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const next = String(form.get("new_password") || "");
-    if (next.length < 12) { setNotice("Use at least 12 characters for the admin password."); return; }
-    if (next !== String(form.get("confirm_password") || "")) { setNotice("The new passwords do not match."); return; }
-    const ok = await save("password", { current_password: form.get("current_password"), new_password: next });
-    if (ok) event.currentTarget.reset();
+    if (next.length < 12) { setNotice("Use at least 12 characters for the admin password.", true); return; }
+    if (next !== String(form.get("confirm_password") || "")) { setNotice("The new passwords do not match.", true); return; }
+    const { ok, result } = await send("password", { current_password: form.get("current_password"), new_password: next });
+    if (ok) { passwordForm.current?.reset(); setCode(""); setCodeSentTo(String(result.sent_to || "Hazel's inbox")); }
+  }
+
+  async function confirmPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const { ok, result } = await send("password_confirm", { code });
+    if (ok || result.start_again) { setCodeSentTo(""); setCode(""); }
   }
 
   return (
     <div className="settings-stack mt-6">
-      {notice && <p className="message-notice settings-notice" role="status">{notice}</p>}
+      {notice && createPortal(
+        <div className={`settings-toast ${notice.failed ? "is-failed" : ""}`} role={notice.failed ? "alert" : "status"}>
+          <span>{notice.text}</span><button type="button" aria-label="Close message" onClick={() => setNotice("")}>×</button>
+        </div>, document.body)}
 
       <section className="surface-card settings-section">
         <div className="settings-section__intro"><p className="eyebrow">Appearance</p><h2>Workspace theme</h2><p>Soft ivory by day, or the same black and gold the customer site wears. The choice is kept on this device.</p></div>
@@ -190,14 +227,16 @@ export default function SettingsPanel({ initialBusiness, initialReminders, initi
           ] as [keyof BusinessSettings, string, string][]).map(([key, label, type]) => (
             <label key={key}><span>{label}</span><input type={type} min={type === "number" ? 1 : undefined} readOnly={!editingBusiness} value={String(business[key])} onChange={(event) => setBusiness({ ...business, [key]: type === "number" ? Number(event.target.value) : event.target.value })} /></label>
           ))}
+          {/* Separate keys: without them the browser turns the Edit button into the
+              Save button halfway through the same click, and saves at once. */}
           {editingBusiness ? (
-            <div className="settings-lock">
+            <div className="settings-lock" key="editing">
               <button type="submit" disabled={busy === "business"}>{busy === "business" ? "Saving..." : "Save business details"}</button>
               <button type="button" className="settings-cancel" onClick={cancelBusiness}>Cancel</button>
             </div>
           ) : (
-            <div className="settings-lock">
-              <button type="button" className="settings-edit" onClick={() => { setEditingBusiness(true); setNotice(""); }}>Edit business details</button>
+            <div className="settings-lock" key="locked">
+              <button type="button" className="settings-edit" onClick={(event) => { event.preventDefault(); setEditingBusiness(true); setNotice(""); }}>Edit business details</button>
               <span className="settings-lock__note">Locked, so the public email and phone number cannot be changed by a stray keystroke.</span>
             </div>
           )}
@@ -219,9 +258,17 @@ export default function SettingsPanel({ initialBusiness, initialReminders, initi
       </section>
 
       <section className="surface-card settings-section settings-section--templates">
-        <div className="settings-section__intro"><p className="eyebrow">Copy</p><h2>Message templates</h2><p>Write the email in plain words and the preview beside it updates as you type. Anything in double braces is filled in per customer, so leave those as they are.</p></div>
+        <div className="settings-section__intro"><p className="eyebrow">Copy</p><h2>Message templates</h2><p>Write the email in plain words and the preview beside it updates as you type. Anything in double braces is filled in per customer, so leave those as they are.</p>
+          {selected && (
+            <dl className="template-guide" aria-live="polite">
+              <div><dt>Who gets it</dt><dd>{guide.audience === "hazel" ? "Hazel only" : "The customer"}</dd></div>
+              <div><dt>When it is sent</dt><dd>{guide.when}</dd></div>
+              <div><dt>How it works</dt><dd>{guide.how}</dd></div>
+            </dl>
+          )}
+        </div>
         <div className={`template-editor ${editingTemplate ? "" : "template-editor--locked"}`}>
-          <label><span>Template</span><select value={selectedName} disabled={editingTemplate} onChange={(event) => setSelectedName(event.target.value)}>{templates.map((template) => <option value={template.template_name} key={template.template_name}>{template.template_name.replaceAll("_", " ")}</option>)}</select></label>
+          <div className="template-editor__field"><span>Template</span><BrandSelect label="Template" value={selectedName} disabled={editingTemplate} onChange={setSelectedName} options={templateOptions} /></div>
           <label><span>Subject</span><input value={selected?.subject || ""} readOnly={!editingTemplate} onChange={(event) => updateTemplate("subject", event.target.value)} /></label>
           <label>
             <span className="template-editor__label">
@@ -240,14 +287,14 @@ export default function SettingsPanel({ initialBusiness, initialReminders, initi
             )}
           </label>
           {editingTemplate ? (
-            <div className="settings-lock">
+            <div className="settings-lock" key="editing">
               <button type="button" disabled={!selected || busy === "template"} onClick={saveTemplate}>{busy === "template" ? "Saving..." : "Save template"}</button>
               <button type="button" className="settings-cancel" onClick={cancelTemplate}>Cancel</button>
               {mode === "plain" && <span className="settings-lock__note">Saving rewrites the body as tidy paragraphs. Switch to HTML if this email needs its own markup.</span>}
             </div>
           ) : (
-            <div className="settings-lock">
-              <button type="button" className="settings-edit" onClick={() => { setEditingTemplate(true); setNotice(""); }}>Edit this email</button>
+            <div className="settings-lock" key="locked">
+              <button type="button" className="settings-edit" onClick={(event) => { event.preventDefault(); setEditingTemplate(true); setNotice(""); }}>Edit this email</button>
               <span className="settings-lock__note">Locked until you choose to edit, so no customer email changes by accident.</span>
             </div>
           )}
@@ -256,13 +303,24 @@ export default function SettingsPanel({ initialBusiness, initialReminders, initi
       </section>
 
       <section className="surface-card settings-section">
-        <div className="settings-section__intro"><p className="eyebrow">Security</p><h2>Admin password</h2><p>The replacement is stored as a salted hash. Existing signed in sessions remain active until they expire.</p></div>
-        <form className="settings-form settings-form--password" onSubmit={changePassword} method="post">
+        <div className="settings-section__intro"><p className="eyebrow">Security</p><h2>Admin password</h2><p>For safety, a code is emailed to Hazel&apos;s own inbox. The password only changes once that code is typed in here.</p></div>
+        {codeSentTo ? (
+          <form className="settings-form settings-form--code" onSubmit={confirmPassword} method="post" key="code">
+            <label><span>Code sent to {codeSentTo}</span><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]*" placeholder="6-digit code" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} required /></label>
+            <div className="settings-lock">
+              <button type="submit" disabled={busy === "password_confirm" || code.length !== 6}>{busy === "password_confirm" ? "Checking..." : "Confirm new password"}</button>
+              <button type="button" className="settings-cancel" onClick={() => { setCodeSentTo(""); setCode(""); setNotice(""); }}>Cancel</button>
+              <span className="settings-lock__note">The code works for 10 minutes. Until then the old password stays.</span>
+            </div>
+          </form>
+        ) : (
+        <form className="settings-form settings-form--password" onSubmit={changePassword} ref={passwordForm} method="post" key="password">
           <label><span>Current password</span><input type="password" name="current_password" autoComplete="current-password" required /></label>
           <label><span>New password</span><input type="password" name="new_password" autoComplete="new-password" minLength={12} required /></label>
           <label><span>Confirm new password</span><input type="password" name="confirm_password" autoComplete="new-password" minLength={12} required /></label>
-          <button type="submit" disabled={busy === "password"}>{busy === "password" ? "Saving..." : "Change admin password"}</button>
+          <button type="submit" disabled={busy === "password"}>{busy === "password" ? "Sending code..." : "Email me a code"}</button>
         </form>
+        )}
       </section>
 
       <section className="surface-card settings-section">

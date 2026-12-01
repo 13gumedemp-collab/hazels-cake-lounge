@@ -1792,4 +1792,29 @@ deprecation notice confirming this. The publish action is a Console-only, human 
 - CORRECTION, 01/12/2026: the 401 errors for visitors were caused by a test build made with the
   wrong public key, not by the backend. With the right key signed-out visitors are accepted.
   Always check the key first: GET /auth/v1/settings with it must answer 200.
-- OPEN: the new backend has no scheduled jobs, so reminder emails would not send.
+- The missing scheduled jobs noted here were added on 01/12/2026 (paused until go-live).
+
+### 01/12/2026 Move to the new backend, combined source (Claude)
+
+- This source now holds what was tested on the protected previews: the storefront, the Command
+  Centre (previously kept in a separate copy) and the backend used by project
+  `wktgvbcmcldfcajceyzd`. The old project `qgzpoyyijafblzfiyhoc` is left as it is. The storefront
+  needs `VITE_SUPABASE_URL` and the public key of the new project at build time.
+- `supabase/migrations` is the new project's set. `0002` no longer creates the old project's
+  schedules. `0025` to `0028` add the inbox queue, saved email templates, invoices and two
+  timers. The timers are created paused and read their key from Vault (`hazel_timer_key`).
+- `supabase/config.toml` points at the new project. The gateway check stays on for every function
+  except `resend-webhook`, which verifies Resend's signature itself.
+- Command Centre: invoices with PDF, templates, bank details and customer lookup, branded
+  dropdowns, settings that save only on request, a password change confirmed by an emailed code,
+  message context, a profile badge that shows the real phone permission, and conversations that
+  open at the newest email.
+- `resend-webhook`: delivery statuses only move forward. Resend can deliver "sent" after
+  "delivered", and the later one used to overwrite the earlier one.
+- Email now uses one Resend workspace, `hazelscakelounge`, for sending, delivery updates and
+  customer replies. Its own receiving domain is in `RESEND_REPLY_DOMAIN`. Earlier notes about a
+  separate Atlas receiving account describe the old system only.
+- Not carried over: the "Remove prospect" action from `32cc434`. It was never deployed or tested
+  and deletes an enquiry permanently. It remains in history if the owner wants it.
+- `supabase/.temp/linked-project.json` is no longer tracked, so a command run from here cannot
+  reach the old project by accident.

@@ -19,7 +19,10 @@ export async function POST(req: NextRequest) {
   if (action === "read") changes.unread_count = 0;
   if (action === "open") changes.status = "open";
   if (action === "close") changes.status = "closed";
-  const { error } = await supabaseAdmin().from("email_threads").update(changes).eq("id", threadId);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  let statement = supabaseAdmin().from("email_threads").update(changes).eq("id", threadId);
+  if (typeof body.last_message_at === "string") statement = statement.eq("last_message_at", body.last_message_at);
+  const { data, error } = await statement.select("id");
+  if (error) return NextResponse.json({ error: "The conversation could not be updated. Try again." }, { status: 500 });
+  if (!data?.length) return NextResponse.json({ error: "The conversation changed. Refresh and try again." }, { status: 409 });
   return NextResponse.json({ status: "ok" });
 }

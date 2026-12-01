@@ -38,13 +38,37 @@ async function sendDeliveryScenario(scenario: string, outbound = false) {
   return { status: "sent", scenario, to, message_id: providerId };
 }
 
+// The admin password code. The recipient is fixed here on purpose: it is never
+// taken from the request or from editable settings.
+async function sendPasswordCode(code: string) {
+  const key = Deno.env.get("RESEND_API_KEY") ?? "";
+  const fromEmail = Deno.env.get("RESEND_FROM_EMAIL") ?? "hello@hazelscakelounge.co.za";
+  if (!key) return { status: "failed", error: "Email is not configured" };
+  const result = await fetch(RESEND_API, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: `${Deno.env.get("RESEND_FROM_NAME") ?? "Hazel's Cake Lounge"} <${fromEmail}>`,
+      to: ["hazelscakelounge@gmail.com"],
+      subject: "Your admin password code",
+      text: `Someone asked to change the admin password for Hazel's Cake Lounge.\n\nCode: ${code}\n\nIt works for 10 minutes. If this was not you, do not share the code. The password stays the same.`,
+    }),
+  });
+  return result.ok ? { status: "sent", scenario: "admin_password_code" } : { status: "failed", error: `Email provider answered ${result.status}` };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const authError = requireServiceRole(req);
   if (authError) return authError;
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
-  const body = await req.json().catch(() => ({})) as { scenario?: string };
+  const body = await req.json().catch(() => ({})) as { scenario?: string; code?: string };
   const scenario = String(body.scenario ?? "").trim().toLowerCase();
+  if (scenario === "admin_password_code") {
+    if (!/^\d{6}$/.test(String(body.code ?? ""))) return json({ status: "failed", error: "Code required" }, 400);
+    const sent = await sendPasswordCode(String(body.code));
+    return json(sent, sent.status === "failed" ? 502 : 200);
+  }
   if (scenario === "sender_access") return json(await senderWebhookAccess());
   if (DELIVERY_SCENARIOS.has(scenario)) {
     const result = await sendDeliveryScenario(scenario);

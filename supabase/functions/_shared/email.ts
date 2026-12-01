@@ -13,6 +13,11 @@ const REPLY_DOMAIN = Deno.env.get("RESEND_REPLY_DOMAIN") ?? "reply.hazelscakelou
 export interface SendEmailInput {
   customer_id?: string | null;
   to_address?: string;
+  source?: "manual" | "automated";
+  attempt_id?: string;
+  preview?: boolean;
+  preview_signature?: string;
+  manual_template?: { subject: string; body: string };
   contact_name?: string | null;
   template_name?: string;
   essential?: boolean;
@@ -32,6 +37,9 @@ export interface SendResult {
   error?: string | null;
   thread_id?: string | null;
   message_id?: string | null;
+  preview?: { recipient: string; subject: string; text: string; html: string; signature: string };
+  delivery_unknown?: boolean;
+  missing_fields?: string[];
 }
 
 interface CustomerRecord {
@@ -125,6 +133,24 @@ async function ensureThread(
     return data as ThreadRecord;
   }
 
+  // A reviewed new-email attempt has a stable thread/Reply-To even across
+  // concurrent requests and ambiguous provider responses.
+  if (input.attempt_id) {
+    const { error } = await supabase.from("email_threads").upsert({
+      id: input.attempt_id,
+      customer_id: customer?.id ?? input.customer_id ?? null,
+      contact_email: normaliseEmail(email),
+      contact_name: customer?.full_name ?? input.contact_name ?? null,
+      subject,
+    }, { onConflict: "id", ignoreDuplicates: true });
+    if (error) throw new Error("Could not start this conversation");
+    const { data } = await supabase.from("email_threads").select("id, customer_id, contact_email, subject")
+      .eq("id", input.attempt_id).maybeSingle();
+    if (!data || data.contact_email !== normaliseEmail(email) || data.customer_id !== (customer?.id ?? input.customer_id ?? null) ||
+        data.subject !== subject) throw new Error("Email review no longer matches this conversation");
+    return data as ThreadRecord;
+  }
+
   const { data, error } = await supabase
     .from("email_threads")
     .insert({
@@ -207,6 +233,46 @@ export async function sendEmail(supabase: SupabaseClient, input: SendEmailInput)
       email_thread_id: threadId,
     });
 
+  let subject = input.subject?.trim() || "";
+  let html = "";
+  let messageText = input.text?.trim() || "";
+  if (input.template_name || input.manual_template) {
+    const template = input.manual_template || (await supabase
+      .from("message_templates").select("subject, body").eq("template_name", input.template_name).single()).data;
+    if (!template) return { status: "failed", error: `Template '${input.template_name}' not found` };
+    if (customer && vars.first_name === undefined) vars.first_name = firstName(customer.full_name);
+    if (input.preview || input.preview_signature) {
+      const selectedText = [subject ? "" : template.subject, template.body].filter(Boolean).join("\n")
+        .replace(/\{\{#if\s+([\w]+)\s*\}\}([\s\S]*?)\{\{\/if\}\}/g,
+          (_match, key, text) => vars[key] ? text : "");
+      const missing = [...new Set([...selectedText.matchAll(/\{\{\s*([\w]+)\s*\}\}/g)]
+        .map((match) => match[1]).filter((key) => vars[key] == null || String(vars[key]).trim() === ""))];
+      if (missing.length) return { status: "failed", missing_fields: missing };
+    }
+    subject = subject || fillTemplate(template.subject, vars);
+    if (input.manual_template) {
+      messageText = fillTemplate(template.body, vars);
+      html = textHtml(messageText);
+    } else {
+      html = fillTemplate(template.body, vars, true);
+      messageText = messageText || plainText(html);
+    }
+  } else {
+    if (!subject || !messageText) return { status: "failed", error: "subject and text required" };
+    html = textHtml(messageText);
+  }
+
+  subject = subject.replace(/[\r\n]+/g, " ").trim().slice(0, 200) || "(no subject)";
+  messageText = messageText.slice(0, 100000);
+
+  if (input.preview || input.preview_signature) {
+    const bytes = new TextEncoder().encode(JSON.stringify([to, subject, messageText, html]));
+    const signature = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+      byte => byte.toString(16).padStart(2, "0")).join("");
+    if (input.preview) return { status: "skipped", preview: { recipient: to, subject, text: messageText, html, signature } };
+    if (input.preview_signature !== signature) return { status: "failed", error: "The template changed after review. Preview it again before sending." };
+  }
+
   if (customer && !input.essential && (customer.email_consent === false || customer.email_unsubscribed === true)) {
     await log("skipped", "email opted out");
     await notify(supabase, "reminder_skipped", `Email skipped for ${customer.full_name}: opted out`);
@@ -220,28 +286,9 @@ export async function sendEmail(supabase: SupabaseClient, input: SendEmailInput)
     return { status: "skipped", error: `address suppressed: ${suppression.reason}` };
   }
 
-  let subject = input.subject?.trim() || "";
-  let html = "";
-  let messageText = input.text?.trim() || "";
-  if (input.template_name) {
-    const { data: template } = await supabase
-      .from("message_templates").select("subject, body").eq("template_name", input.template_name).single();
-    if (!template) return { status: "failed", error: `Template '${input.template_name}' not found` };
-    if (customer && vars.first_name === undefined) vars.first_name = firstName(customer.full_name);
-    subject = subject || fillTemplate(template.subject, vars);
-    html = fillTemplate(template.body, vars, true);
-    messageText = messageText || plainText(html);
-  } else {
-    if (!subject || !messageText) return { status: "failed", error: "subject and text required" };
-    html = textHtml(messageText);
-  }
-
-  subject = subject.replace(/[\r\n]+/g, " ").trim().slice(0, 200) || "(no subject)";
-  messageText = messageText.slice(0, 100000);
-
   let thread: ThreadRecord;
   try {
-    thread = await ensureThread(supabase, input, customer, to, subject.replace(/^re:\s*/i, ""));
+    thread = await ensureThread(supabase, input, customer, to, input.attempt_id && !input.thread_id ? subject : subject.replace(/^re:\s*/i, ""));
   } catch (error) {
     return { status: "failed", error: String(error) };
   }
@@ -253,6 +300,7 @@ export async function sendEmail(supabase: SupabaseClient, input: SendEmailInput)
   let status: SendResult["status"] = "sent";
   let errorMessage: string | null = null;
   let providerId: string | null = null;
+  let deliveryUnknown = false;
   try {
     const payload: Record<string, unknown> = {
       from: FROM,
@@ -265,27 +313,36 @@ export async function sendEmail(supabase: SupabaseClient, input: SendEmailInput)
     if (Object.keys(headers).length) payload.headers = headers;
     const res = await fetch(RESEND_API, {
       method: "POST",
-      headers: { "Authorization": `Bearer ${Deno.env.get("RESEND_API_KEY")}`, "Content-Type": "application/json" },
+      headers: {
+        "Authorization": `Bearer ${Deno.env.get("RESEND_API_KEY")}`,
+        "Content-Type": "application/json",
+        ...(input.attempt_id ? { "Idempotency-Key": `hazel-inbox/${input.attempt_id}` } : {}),
+      },
       body: JSON.stringify(payload),
     });
     const raw = await res.text();
     if (!res.ok) {
       status = "failed";
       errorMessage = `Resend ${res.status}: ${raw}`;
+      deliveryUnknown = res.status >= 500 || res.status === 409;
     } else {
       providerId = (JSON.parse(raw || "{}") as { id?: string }).id ?? null;
       if (!providerId) {
         status = "failed";
+        deliveryUnknown = true;
         errorMessage = "Resend accepted the request without a message ID";
       }
     }
   } catch (error) {
     status = "failed";
+    deliveryUnknown = true;
     errorMessage = String(error);
   }
 
+  if (input.attempt_id && deliveryUnknown) return { status: "failed", delivery_unknown: true };
+
   const messageTime = new Date().toISOString();
-  const { error: messageError } = await supabase.from("email_messages").insert({
+  const messageRecord = {
     thread_id: thread.id,
     direction: "outbound",
     provider_message_id: providerId,
@@ -299,7 +356,15 @@ export async function sendEmail(supabase: SupabaseClient, input: SendEmailInput)
     status: status === "sent" ? "sent" : "failed",
     status_detail: errorMessage,
     sent_at: status === "sent" ? messageTime : null,
-  });
+    source: input.source ?? "automated",
+  };
+  const messageWrite = supabase.from("email_messages");
+  const { error: messageError, data: written } = input.attempt_id && providerId
+    ? await messageWrite.upsert(messageRecord, { onConflict: "provider_message_id", ignoreDuplicates: true }).select("id")
+    : await messageWrite.insert(messageRecord).select("id");
+  if (!messageError && written?.length === 0) {
+    return { status, thread_id: thread.id, message_id: providerId };
+  }
 
   await supabase.from("email_threads").update({
     last_message_at: messageTime,

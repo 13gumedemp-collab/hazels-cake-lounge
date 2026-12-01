@@ -255,6 +255,20 @@ async function suppressRecipients(eventType: string, data: Record<string, unknow
   }
 }
 
+// Resend can deliver these out of order. A status may only replace one of the
+// statuses listed beside it, so a late "sent" never hides a delivery or a bounce.
+const IN_TRANSIT = ["queued", "sent", "delivery_delayed"];
+const PROBLEM = ["failed", "bounced", "suppressed"];
+const CAN_REPLACE: Record<string, string[]> = {
+  sent: ["queued", "sent"],
+  delivery_delayed: IN_TRANSIT,
+  delivered: [...IN_TRANSIT, "delivered"],
+  failed: [...IN_TRANSIT, "delivered", ...PROBLEM],
+  bounced: [...IN_TRANSIT, "delivered", ...PROBLEM],
+  suppressed: [...IN_TRANSIT, "delivered", ...PROBLEM],
+  complained: [...IN_TRANSIT, "delivered", ...PROBLEM, "complained"],
+};
+
 async function processDelivery(eventType: string, data: Record<string, unknown>): Promise<void> {
   const providerId = String(data.email_id ?? "");
   if (!providerId) return;
@@ -277,11 +291,12 @@ async function processDelivery(eventType: string, data: Record<string, unknown>)
   if (status === "delivered") changes.delivered_at = eventTime;
   if (status === "bounced") changes.bounced_at = eventTime;
   const supabase = adminClient();
-  await supabase.from("email_messages").update(changes).eq("provider_message_id", providerId);
+  await supabase.from("email_messages").update(changes)
+    .eq("provider_message_id", providerId).in("status", CAN_REPLACE[status]);
   await supabase.from("reminder_log").update({
     status,
     error_message: details,
-  }).eq("resend_email_id", providerId);
+  }).eq("resend_email_id", providerId).in("status", CAN_REPLACE[status]);
   await suppressRecipients(eventType, data);
 }
 

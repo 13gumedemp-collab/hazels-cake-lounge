@@ -12,7 +12,7 @@ export default async function SettingsPage() {
   const byKey = Object.fromEntries((settings || []).map((row) => [row.key, row.value]));
   const business = {
     business_name: "Hazel's Cake Lounge",
-    business_email: "hello@hazelscakelounge.co.za",
+    business_email: "hazelscakelounge@gmail.com",
     business_phone: process.env.BUSINESS_PHONE || "073 373 4234",
     site_url: process.env.NEXT_PUBLIC_SITE_URL || "https://hazelscakelounge.co.za",
     service_area: "South Africa",

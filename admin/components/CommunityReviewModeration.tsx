@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import PhotoViewer from "@/components/PhotoViewer";
 
 export interface CommunityReview {
   id: string;
@@ -34,6 +35,7 @@ export default function CommunityReviewModeration({ initialReviews }: { initialR
   const [filter, setFilter] = useState<Filter>("pending");
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  const [viewer, setViewer] = useState<{ photos: string[]; index: number } | null>(null);
   const visible = useMemo(
     () => reviews.filter((review) => filter === "all" || review.status === filter),
     [filter, reviews],
@@ -92,7 +94,7 @@ export default function CommunityReviewModeration({ initialReviews }: { initialR
                 {review.customer && <span>Connected to {review.customer.email}</span>}
               </div>
               {review.photoUrls.length > 0 && <div className="community-review__photos">
-                {review.photoUrls.map((url, index) => <a href={url} target="_blank" rel="noreferrer" key={url}><img src={url} alt={`Customer cake photo ${index + 1}`} /></a>)}
+                {review.photoUrls.map((url, index) => <button type="button" key={url} aria-label={`View customer cake photo ${index + 1}`} onClick={() => setViewer({ photos: review.photoUrls, index })} style={{ padding: 0, border: 0, background: "transparent", cursor: "zoom-in" }}><img src={url} alt={`Customer cake photo ${index + 1}`} /></button>)}
               </div>}
               {review.status === "pending" && <div className="community-review__actions">
                 <button type="button" className="is-primary" disabled={busy === review.id || !review.public_consent} onClick={() => moderate(review.id, "approve")}>{busy === review.id ? "Saving..." : "Approve and feature"}</button>
@@ -104,6 +106,7 @@ export default function CommunityReviewModeration({ initialReviews }: { initialR
           ))}
         </div>
       )}
+      <PhotoViewer photos={viewer?.photos ?? []} index={viewer ? viewer.index : null} onIndex={(index) => setViewer((v) => (v ? { ...v, index } : v))} onClose={() => setViewer(null)} label="Customer cake photo" />
     </section>
   );
 }

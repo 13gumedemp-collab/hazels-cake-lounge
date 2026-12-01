@@ -18,6 +18,6 @@ Deno.serve(async (req) => {
   }
 
   const result = await sendEmail(adminClient(), body);
-  const code = result.status === "failed" ? 502 : 200;
+  const code = result.status === "failed" && !body.attempt_id && !body.preview ? 502 : 200;
   return json(result, code);
 });

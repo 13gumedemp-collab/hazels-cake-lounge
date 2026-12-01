@@ -11,7 +11,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const supabase = adminClient();
   const biz = businessVars();
-  const businessEmail = Deno.env.get("BUSINESS_EMAIL") ?? "hello@hazelscakelounge.co.za";
+  const businessEmail = Deno.env.get("BUSINESS_EMAIL") ?? "hazelscakelounge@gmail.com";
   const cutoff = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
 
   const { data: orders } = await supabase

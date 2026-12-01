@@ -1,0 +1,39 @@
+// One price list, shown on the Price Guide page and offered when making an
+// invoice, so the two can never disagree.
+export type PriceItem = {
+  item: string;
+  size: string;
+  price: string;
+};
+
+export const CAKES: PriceItem[] = [
+  { item: "Vanilla cake", size: "8 inch", price: "R400" },
+  { item: "Chocolate cake", size: "8 inch", price: "R500" },
+  { item: "Red velvet cake", size: "8 inch", price: "R550" },
+  { item: "Carrot cake", size: "8 inch", price: "R520" },
+];
+
+export const BISCUITS: PriceItem[] = [
+  { item: "Single-flavour biscuits", size: "500 g", price: "R125" },
+  { item: "Assorted biscuits", size: "1 kg", price: "R180" },
+  { item: "Assorted biscuits", size: "5 L", price: "R300" },
+  { item: "Butter biscuits", size: "5 L", price: "R250" },
+  { item: "Ginger biscuits", size: "5 L", price: "R300" },
+  { item: "Choc chip biscuits", size: "5 L", price: "R250" },
+  { item: "Jam tarts", size: "5 L", price: "R300" },
+  { item: "Scones", size: "5 L", price: "R250" },
+  { item: "Scones", size: "10 L", price: "R480" },
+];
+
+export const RUSKS: PriceItem[] = [
+  { item: "Rusks", size: "500 g", price: "R70" },
+  { item: "Buttermilk rusks", size: "500 g", price: "R70" },
+  { item: "All bran rusks", size: "500 g", price: "R90" },
+  { item: "Raisin rusks", size: "500 g", price: "R90" },
+];
+
+export const PRICE_GROUPS = [
+  { title: "Everyday cakes", items: CAKES },
+  { title: "Biscuits and baked treats", items: BISCUITS },
+  { title: "Rusks", items: RUSKS },
+];

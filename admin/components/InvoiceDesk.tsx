@@ -1,0 +1,472 @@
+"use client";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import BrandSelect, { type BrandOption } from "@/components/BrandSelect";
+import { MoneyInput, QuantityInput } from "@/components/InvoiceFields";
+import InvoicePreview from "@/components/InvoicePreview";
+import InvoiceSetup from "@/components/InvoiceSetup";
+import type { SavedCustomer } from "@/lib/invoiceCustomers";
+import { MAX_ITEMS, formatRand, invoiceTotals, parseInvoice, prettyInvoiceDate, toCents } from "@/lib/invoices";
+import type { InvoiceSeller } from "@/lib/invoicePdf";
+import type { InvoiceSettings } from "@/lib/invoiceStore";
+import type { InvoiceTemplate } from "@/lib/invoiceTemplates";
+import { PRICE_GROUPS } from "@/lib/priceGuide";
+
+export interface InvoiceRow {
+  id: string; number: string; status: "issued" | "void"; bill_to_name: string; issue_date: string; total_cents: number; balance_cents: number;
+}
+export interface InvoiceOrder {
+  id: string; customer_id: string; customer_name: string; customer_email: string; customer_phone: string; delivery_address: string;
+  occasion_date: string | null; title: string; total: string; paid: string;
+}
+export interface InvoiceCustomer { id: string; name: string; email: string; phone: string }
+interface ItemDraft { key: number; description: string; quantity: string; unit_price: string }
+type View = "new" | "preview" | "saved" | "setup";
+
+const PRICE_OPTIONS: BrandOption[] = PRICE_GROUPS.flatMap((group) => group.items.map((entry) => ({
+  value: `${entry.item}|${entry.size}`, label: `${entry.item}, ${entry.size}`, hint: formatRand(toCents(entry.price) ?? 0), group: group.title,
+})));
+const TABS: { view: View; label: string }[] = [{ view: "new", label: "New invoice" }, { view: "saved", label: "Saved invoices" }, { view: "setup", label: "Set-up" }];
+const NEW_CUSTOMER = "new";
+
+// Dates follow South Africa, whatever the phone or computer is set to.
+function dayFromNow(days: number) {
+  return new Date(Date.now() + (2 + days * 24) * 3600 * 1000).toISOString().slice(0, 10);
+}
+function blankForm() {
+  return { order_id: "", bill_to_name: "", bill_to_email: "", bill_to_phone: "", bill_to_address: "", issue_date: dayFromNow(0), due_date: "", discount: "", amount_paid: "", notes: "" };
+}
+function blankItem(key: number): ItemDraft { return { key, description: "", quantity: "1", unit_price: "" }; }
+function isBlank(item: ItemDraft) { return !item.description.trim() && !item.unit_price.trim(); }
+const blankTemplate = { open: false, name: "", note: "", taken: false, failed: false };
+
+async function downloadInvoice(id: string, number: string): Promise<string> {
+  try {
+    const response = await fetch(`/api/invoices/${id}/pdf`);
+    if (!response.ok) {
+      const result = await response.json().catch(() => ({}));
+      return result.error || "The invoice could not be downloaded. Please try again.";
+    }
+    const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? `${number}.pdf`;
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    return "";
+  } catch {
+    return "The invoice could not be downloaded. Check your connection and try again.";
+  }
+}
+
+export default function InvoiceDesk({ invoices, orders, customers, savedCustomers, templates, settings, seller, vatRate, startOrderId }: {
+  invoices: InvoiceRow[]; orders: InvoiceOrder[]; customers: InvoiceCustomer[]; savedCustomers: SavedCustomer[]; templates: InvoiceTemplate[];
+  settings: InvoiceSettings; seller: InvoiceSeller; vatRate: number; startOrderId: string;
+}) {
+  const router = useRouter();
+  const customerFor = (order: InvoiceOrder) => (customers.some((entry) => entry.id === order.customer_id) ? `site:${order.customer_id}` : order.customer_name ? "order" : "");
+  const orderForm = (order: InvoiceOrder) => ({
+    ...blankForm(), order_id: order.id, bill_to_name: order.customer_name, bill_to_email: order.customer_email, bill_to_phone: order.customer_phone,
+    bill_to_address: order.delivery_address, due_date: order.occasion_date && order.occasion_date >= dayFromNow(0) ? order.occasion_date : "", amount_paid: order.paid,
+  });
+  const startOrder = orders.find((order) => order.id === startOrderId);
+  const [view, setView] = useState<View>("new");
+  const [form, setForm] = useState(() => (startOrder ? orderForm(startOrder) : blankForm()));
+  const [items, setItems] = useState<ItemDraft[]>(() => [startOrder ? { key: 1, description: startOrder.title, quantity: "1", unit_price: startOrder.total } : blankItem(1)]);
+  const [customer, setCustomer] = useState(startOrder ? customerFor(startOrder) : "");
+  const [editCustomer, setEditCustomer] = useState(false);
+  const [remember, setRemember] = useState(true);
+  const [nextKey, setNextKey] = useState(2);
+  const [pickDate, setPickDate] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [requestId, setRequestId] = useState("");
+  const [busy, setBusy] = useState("");
+  const [problem, setProblem] = useState<{ text: string; field?: string } | null>(null);
+  const [formNote, setFormNote] = useState(startOrderId && !startOrder ? "That order could not be found, so this invoice starts empty." : "");
+  const [saved, setSaved] = useState<{ id: string; number: string; already?: boolean; warnings: string[] } | null>(null);
+  const [search, setSearch] = useState("");
+  const [voiding, setVoiding] = useState("");
+  const [listNote, setListNote] = useState("");
+  const [template, setTemplate] = useState(blankTemplate);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // Back on the phone moves preview > form, or between tabs, and never loses
+  // what was typed.
+  useEffect(() => {
+    const read = (): View => { const hash = window.location.hash.slice(1); return hash === "preview" || hash === "saved" || hash === "setup" ? hash : "new"; };
+    const first = read();
+    window.history.replaceState(null, "", window.location.pathname + (first === "saved" || first === "setup" ? `#${first}` : ""));
+    if (first === "saved" || first === "setup") setView(first);
+    const back = () => setView(read());
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
+  function go(next: View, replace = false) {
+    if (next === view && !replace) return;
+    window.history[replace ? "replaceState" : "pushState"](null, "", window.location.pathname + (next === "new" ? "" : `#${next}`));
+    setView(next);
+    window.scrollTo({ top: 0 });
+    window.setTimeout(() => heading.current?.focus({ preventScroll: true }), 0);
+  }
+
+  const set = (name: keyof ReturnType<typeof blankForm>, value: string) => { setForm((current) => ({ ...current, [name]: value })); setProblem(null); };
+  const setItem = (key: number, name: "description" | "quantity" | "unit_price", value: string) => {
+    setItems((list) => list.map((item) => (item.key === key ? { ...item, [name]: value } : item)));
+    setProblem(null);
+  };
+  const dirty = Boolean(customer || form.order_id || form.bill_to_name.trim() || items.some((item) => !isBlank(item)));
+
+  function addItems(added: Omit<ItemDraft, "key">[]) {
+    const kept = items.filter((item) => !isBlank(item));
+    const room = added.slice(0, MAX_ITEMS - kept.length);
+    setItems([...kept, ...room.map((item, index) => ({ ...item, key: nextKey + index }))]);
+    setNextKey(nextKey + room.length);
+    setProblem(null);
+    setFormNote(room.length < added.length ? `An invoice can have up to ${MAX_ITEMS} items, so some were left out.` : "");
+  }
+  function clearForm() {
+    setForm(blankForm()); setItems([blankItem(nextKey)]); setNextKey(nextKey + 1); setCustomer(""); setEditCustomer(false); setRemember(true);
+    setRequestId(""); setPickDate(false); setMoreOpen(false); setProblem(null); setFormNote(""); setTemplate(blankTemplate);
+  }
+  function chooseOrder(id: string) {
+    const order = orders.find((entry) => entry.id === id);
+    setProblem(null); setFormNote("");
+    if (!order) { set("order_id", ""); return; }
+    setForm((current) => ({ ...orderForm(order), issue_date: current.issue_date, notes: current.notes, discount: current.discount }));
+    setItems([{ key: nextKey, description: order.title, quantity: "1", unit_price: order.total }]);
+    setNextKey(nextKey + 1);
+    setCustomer(customerFor(order)); setEditCustomer(false); setPickDate(false);
+  }
+  function chooseCustomer(value: string) {
+    const [kind, id] = value.split(":");
+    const person = kind === "site" ? customers.find((entry) => entry.id === id) : kind === "saved" ? savedCustomers.find((entry) => entry.id === id) : undefined;
+    setCustomer(value); setEditCustomer(false); setRemember(true); setProblem(null);
+    setForm((current) => ({ ...current, bill_to_name: person?.name ?? "", bill_to_email: person?.email ?? "", bill_to_phone: person?.phone ?? "", bill_to_address: "" }));
+    if (value === NEW_CUSTOMER) window.setTimeout(() => document.querySelector<HTMLElement>('[data-field="bill_to_name"]')?.focus(), 0);
+  }
+  function applyTemplate(id: string) {
+    const chosen = templates.find((entry) => entry.id === id);
+    if (!chosen) return;
+    addItems(chosen.items.map((item) => ({ description: item.description, quantity: String(item.quantity), unit_price: item.unit_price })));
+    setForm((current) => ({ ...current, discount: current.discount || chosen.discount, notes: current.notes || chosen.notes }));
+    setFormNote(`“${chosen.name}” was added.${chosen.items.some((item) => !item.unit_price) ? " Fill in the missing prices." : ""}`);
+  }
+  async function copyInvoice(row: InvoiceRow) {
+    setBusy(`copy-${row.id}`); setListNote("");
+    try {
+      const response = await fetch(`/api/invoices/${row.id}`);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) { setListNote(data.error || "The invoice could not be copied. Please try again."); return; }
+      const money = (cents: number) => (cents ? (cents / 100).toFixed(2) : "");
+      const same = (entry: { name: string; email: string }) => entry.name === data.bill_to_name && entry.email === data.bill_to_email;
+      const site = customers.find(same), kept = savedCustomers.find(same);
+      clearForm();
+      setForm({
+        ...blankForm(), order_id: data.order_id ?? "", bill_to_name: data.bill_to_name, bill_to_email: data.bill_to_email, bill_to_phone: data.bill_to_phone,
+        bill_to_address: data.bill_to_address, discount: money(data.discount_cents), amount_paid: money(data.amount_paid_cents), notes: data.notes,
+      });
+      setCustomer(site ? `site:${site.id}` : kept ? `saved:${kept.id}` : "order");
+      setItems(data.items.map((item: { description: string; quantity: number; unit_price_cents: number }, index: number) => ({
+        key: nextKey + 1 + index, description: item.description, quantity: String(item.quantity), unit_price: (item.unit_price_cents / 100).toFixed(2),
+      })));
+      setNextKey(nextKey + 1 + data.items.length);
+      setSaved(null);
+      setFormNote(`Copied from ${row.number}. Change what you need, then preview it.`);
+      go("new");
+    } catch { setListNote("The invoice could not be copied. Check your connection and try again."); }
+    finally { setBusy(""); }
+  }
+
+  const raw = { ...form, items: items.map(({ description, quantity, unit_price }) => ({ description, quantity, unit_price })) };
+  const parsed = parseInvoice(raw, vatRate);
+  const running = invoiceTotals({
+    items: items.map((item) => ({ description: "", quantity: Number(item.quantity) || 0, unit_price_cents: toCents(item.unit_price) ?? 0 })),
+    discount_cents: toCents(form.discount) ?? 0, amount_paid_cents: toCents(form.amount_paid) ?? 0,
+  }, vatRate);
+
+  function openPreview(event: FormEvent) {
+    event.preventDefault();
+    if ("error" in parsed) {
+      const field = parsed.field;
+      setProblem({ text: field === "bill_to_name" && !customer ? "Choose a customer, or add a new one." : parsed.error, field });
+      if (field && ["bill_to_address", "issue_date", "discount", "notes"].includes(field)) setMoreOpen(true);
+      if (field && ["bill_to_email", "bill_to_phone"].includes(field)) setEditCustomer(true);
+      if (field === "due_date") setPickDate(true);
+      window.setTimeout(() => {
+        const target = document.querySelector<HTMLElement>(`[data-field="${field}"]`);
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: "center" });
+      }, 0);
+      return;
+    }
+    setProblem(null);
+    go("preview");
+  }
+
+  // New people are remembered; saved people who were edited are updated.
+  async function rememberCustomer(): Promise<string> {
+    const savedId = customer.startsWith("saved:") ? customer.slice(6) : "";
+    if (!remember || !(customer === NEW_CUSTOMER || (savedId && editCustomer))) return "";
+    try {
+      const response = await fetch("/api/invoices/customers", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: savedId || undefined, name: form.bill_to_name, phone: form.bill_to_phone, email: form.bill_to_email }),
+      });
+      if (response.ok) return "";
+      const result = await response.json().catch(() => ({}));
+      return result.error || "The customer's details were not saved for next time.";
+    } catch { return "The customer's details were not saved for next time."; }
+  }
+
+  async function save() {
+    if (busy || "error" in parsed) return;
+    setBusy("save"); setProblem(null);
+    // Kept until it succeeds, so trying again after a lost connection cannot make two.
+    const id = requestId || crypto.randomUUID();
+    setRequestId(id);
+    try {
+      const response = await fetch("/api/invoices", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...raw, request_id: id, preview: { total_cents: parsed.totals.total_cents, seller } }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setProblem({ text: result.error || "The invoice was not saved. Please try again." });
+        if (result.details_changed) router.refresh();
+        return;
+      }
+      const warnings = [await downloadInvoice(result.id, result.number), await rememberCustomer()].filter(Boolean);
+      setSaved({ id: result.id, number: result.number, already: result.already_created, warnings });
+      clearForm();
+      setListNote("");
+      go("saved", true);
+      router.refresh();
+    } catch {
+      setProblem({ text: "The invoice may not have been saved. Check your connection, then press Save and download again. It will not be made twice." });
+    } finally { setBusy(""); }
+  }
+
+  async function saveTemplate(replace = false) {
+    setBusy("template"); setTemplate((current) => ({ ...current, note: "", failed: false }));
+    try {
+      const response = await fetch("/api/invoices/templates", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: template.name, items: raw.items, discount: form.discount, notes: form.notes, replace }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (response.ok) { setTemplate({ ...blankTemplate, note: result.message }); router.refresh(); }
+      else setTemplate((current) => ({ ...current, note: result.error || "The template was not saved. Please try again.", taken: Boolean(result.name_taken), failed: true }));
+    } catch { setTemplate((current) => ({ ...current, note: "The template was not saved. Check your connection and try again.", taken: false, failed: true })); }
+    finally { setBusy(""); }
+  }
+  async function voidInvoice(row: InvoiceRow) {
+    setBusy(row.id); setListNote("");
+    try {
+      const response = await fetch(`/api/invoices/${row.id}/void`, { method: "POST" });
+      const result = await response.json().catch(() => ({}));
+      setListNote(response.ok ? `${row.number} is now void. Use Copy to make a corrected one.` : result.error || "The invoice was not changed.");
+      if (response.ok) { setVoiding(""); router.refresh(); }
+    } catch { setListNote("The invoice was not changed. Check your connection and try again."); }
+    finally { setBusy(""); }
+  }
+
+  const order = orders.find((entry) => entry.id === form.order_id);
+  const dueChoices: BrandOption[] = [
+    { value: "", label: "No due date" }, { value: dayFromNow(0), label: "Today" },
+    { value: dayFromNow(7), label: "In 7 days", hint: prettyInvoiceDate(dayFromNow(7)) }, { value: dayFromNow(14), label: "In 14 days", hint: prettyInvoiceDate(dayFromNow(14)) },
+    ...(order?.occasion_date && order.occasion_date > dayFromNow(0) ? [{ value: order.occasion_date, label: "On the order date", hint: prettyInvoiceDate(order.occasion_date) }] : []),
+  ].filter((option, index, all) => all.findIndex((other) => other.value === option.value) === index);
+  const dueListed = dueChoices.some((option) => option.value === form.due_date);
+  const bad = (field: string) => ({ "data-field": field, "aria-invalid": problem?.field === field || undefined, "aria-describedby": problem?.field === field ? "invoice-problem" : undefined });
+  const problemLine = problem && <p id="invoice-problem" role="alert" className="inv-problem">{problem.text}</p>;
+  const typing = customer === NEW_CUSTOMER || editCustomer;
+  const term = search.trim().toLowerCase();
+  const shown = term ? invoices.filter((row) => `${row.number} ${row.bill_to_name}`.toLowerCase().includes(term)) : invoices;
+
+  if (view === "preview" && !("error" in parsed)) {
+    return (
+      <div className="inv">
+        <h2 ref={heading} tabIndex={-1} className="inv-title">Check the invoice</h2>
+        <InvoicePreview seller={seller} value={parsed.value} totals={parsed.totals} vatRate={vatRate} />
+        {!seller.payment_details && <p className="inv-note">No bank details yet. Add them under Set-up so customers know how to pay.</p>}
+        {template.open ? (
+          <form className="surface-card inv-card" onSubmit={(event) => { event.preventDefault(); void saveTemplate(); }}>
+            <label className="inv-field"><span>Template name</span><input value={template.name} maxLength={60} placeholder="For example: Birthday cake with topper" onChange={(event) => setTemplate((current) => ({ ...current, name: event.target.value, taken: false, note: "" }))} /></label>
+            <p className="inv-hint">Saves the items and prices, not the customer.</p>
+            <div className="inv-actions">
+              {template.taken
+                ? <button type="button" className="inv-button" disabled={busy === "template"} onClick={() => saveTemplate(true)}>Replace it</button>
+                : <button type="submit" className="inv-button" disabled={busy === "template"}>{busy === "template" ? "Saving..." : "Save template"}</button>}
+              <button type="button" className="inv-button inv-button--quiet" onClick={() => setTemplate(blankTemplate)}>Cancel</button>
+            </div>
+          </form>
+        ) : <div><button type="button" className="inv-button inv-button--quiet" onClick={() => setTemplate({ ...blankTemplate, open: true })}>Save as a template</button></div>}
+        {template.note && <p role={template.failed ? "alert" : "status"} className={template.failed ? "inv-problem" : "inv-note"}>{template.note}{template.taken ? " Replace it, or type another name." : ""}</p>}
+        <div className="inv-bar">
+          {problemLine}
+          <div className="inv-bar__row">
+            <button type="button" className="inv-button inv-button--quiet" disabled={busy === "save"} onClick={() => window.history.back()}>Back and edit</button>
+            <button type="button" className="inv-button" disabled={busy === "save"} onClick={save}>{busy === "save" ? "Saving..." : "Save and download"}</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  const tab = view === "preview" ? "new" : view;
+
+  return (
+    <div className="inv">
+      <div role="tablist" aria-label="Invoices" className="inv-tabs">
+        {TABS.map((entry) => (
+          <button key={entry.view} type="button" role="tab" id={`inv-tab-${entry.view}`} aria-selected={tab === entry.view} aria-controls="inv-panel" onClick={() => go(entry.view)}>{entry.label}</button>
+        ))}
+      </div>
+      <div role="tabpanel" id="inv-panel" aria-labelledby={`inv-tab-${tab}`} className="inv">
+        {tab === "setup" && <><h2 ref={heading} tabIndex={-1} className="sr-only">Set-up</h2><InvoiceSetup settings={settings} templates={templates} customers={savedCustomers} onUseTemplate={(id) => { applyTemplate(id); go("new"); }} /></>}
+
+        {tab === "saved" && (
+          <>
+            <h2 ref={heading} tabIndex={-1} className="sr-only">Saved invoices</h2>
+            {saved && (
+              <section className="inv-note inv-saved" role="status">
+                <p>{saved.already ? `${saved.number} was already saved by your earlier try. If you changed anything after that, void it and make a new one.` : saved.warnings.length ? `${saved.number} is saved.` : `${saved.number} is saved. Your download has started.`}</p>
+                {saved.warnings.map((warning) => <p key={warning} className="inv-problem">{warning}</p>)}
+              </section>
+            )}
+            <label className="inv-field"><span className="sr-only">Find by number or customer</span><input type="search" placeholder="Find by number or customer" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+            {listNote && <p role="status" className="inv-note">{listNote}</p>}
+            {shown.length === 0 ? <p className="inv-hint">{invoices.length ? "No invoices match that search." : "No invoices yet. The first one you save will appear here."}</p> : (
+              <ul className="inv-list">
+                {shown.map((row) => (
+                  <li key={row.id} className={`surface-card inv-row ${row.status === "void" ? "is-void" : ""}`}>
+                    <div className="inv-row__main">
+                      <p><strong>{row.number}</strong> {row.bill_to_name}</p>
+                      <p className="inv-hint">{prettyInvoiceDate(row.issue_date)} · {formatRand(row.total_cents)}{row.status === "void" ? " · Void" : row.balance_cents ? ` · ${formatRand(row.balance_cents)} due` : " · Paid"}</p>
+                    </div>
+                    <div className="inv-actions">
+                      <button type="button" className="inv-button inv-button--quiet" aria-label={`Download ${row.number}`} disabled={busy === `pdf-${row.id}`} onClick={async () => { setBusy(`pdf-${row.id}`); setListNote(await downloadInvoice(row.id, row.number)); setBusy(""); }}>Download</button>
+                      <button type="button" className="inv-button inv-button--quiet" aria-label={`Copy ${row.number}`} disabled={busy === `copy-${row.id}`} onClick={() => copyInvoice(row)}>Copy</button>
+                      {row.status === "issued" && <button type="button" className="inv-button inv-button--quiet" aria-label={`Void ${row.number}`} onClick={() => setVoiding(voiding === row.id ? "" : row.id)}>Void</button>}
+                    </div>
+                    {voiding === row.id && (
+                      <div role="group" aria-label={`Void ${row.number}?`} className="inv-confirm">
+                        <p>Void {row.number}? It stays in the list, marked Void. This cannot be undone.</p>
+                        <div className="inv-actions">
+                          <button type="button" className="inv-button" disabled={busy === row.id} onClick={() => voidInvoice(row)}>Yes, void it</button>
+                          <button type="button" className="inv-button inv-button--quiet" onClick={() => setVoiding("")}>Keep it</button>
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+
+        {tab === "new" && (
+          <form className="inv" onSubmit={openPreview} aria-label="Create an invoice" noValidate>
+            <h2 ref={heading} tabIndex={-1} className="sr-only">New invoice</h2>
+            {formNote && <p role="status" className="inv-note">{formNote}</p>}
+            <section className="surface-card inv-card">
+              <h3><span className="inv-step">1</span> Customer</h3>
+              <div className="inv-grid inv-grid--two">
+                <div className="inv-field"><span>Order</span>
+                  <BrandSelect label="Order" searchable={orders.length > 6} value={form.order_id} onChange={chooseOrder} options={[
+                    { value: "", label: "No order, start from scratch" },
+                    ...orders.map((entry) => ({ value: entry.id, label: entry.customer_name || "No customer", hint: [entry.title, entry.occasion_date && prettyInvoiceDate(entry.occasion_date), entry.total && `R ${entry.total}`].filter(Boolean).join(" · ") })),
+                  ]} />
+                </div>
+                <div className="inv-field"><span>Customer</span>
+                  <BrandSelect label="Customer" placeholder="Choose a customer" searchable field={typing ? undefined : "bill_to_name"} invalid={problem?.field === "bill_to_name" && !typing} value={customer} onChange={chooseCustomer} options={[
+                    { value: NEW_CUSTOMER, label: "+ New customer" },
+                    ...(customer === "order" ? [{ value: "order", label: form.bill_to_name, hint: form.bill_to_email || form.bill_to_phone }] : []),
+                    ...savedCustomers.map((entry) => ({ value: `saved:${entry.id}`, label: entry.name, hint: [entry.phone, entry.email].filter(Boolean).join(" · "), group: "Saved customers" })),
+                    ...customers.map((entry) => ({ value: `site:${entry.id}`, label: entry.name, hint: [entry.phone, entry.email].filter(Boolean).join(" · "), group: "Website customers" })),
+                  ]} />
+                </div>
+              </div>
+              {typing && (
+                <>
+                  <div className="inv-grid inv-grid--three">
+                    <label className="inv-field"><span>Name</span><input {...bad("bill_to_name")} value={form.bill_to_name} onChange={(event) => set("bill_to_name", event.target.value)} maxLength={120} autoComplete="off" /></label>
+                    <label className="inv-field"><span>Phone (optional)</span><input {...bad("bill_to_phone")} type="tel" maxLength={40} value={form.bill_to_phone} onChange={(event) => set("bill_to_phone", event.target.value)} autoComplete="off" /></label>
+                    <label className="inv-field"><span>Email (optional)</span><input {...bad("bill_to_email")} type="email" inputMode="email" autoCapitalize="none" maxLength={200} value={form.bill_to_email} onChange={(event) => set("bill_to_email", event.target.value)} autoComplete="off" /></label>
+                  </div>
+                  {customer === NEW_CUSTOMER || customer.startsWith("saved:")
+                    ? <label className="inv-check"><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} /> <span>{customer === NEW_CUSTOMER ? "Save this customer for next time" : "Update their saved details"}</span></label>
+                    : <p className="inv-hint">This changes the invoice only, not their website account.</p>}
+                </>
+              )}
+              {customer && !typing && (
+                <div className="inv-person"><p>{[form.bill_to_phone, form.bill_to_email].filter(Boolean).join(" · ") || "No phone or email saved."}</p><button type="button" className="inv-link" onClick={() => setEditCustomer(true)}>Edit</button></div>
+              )}
+            </section>
+
+            <section className="surface-card inv-card">
+              <h3><span className="inv-step">2</span> Items</h3>
+              <div className="inv-grid inv-grid--two">
+                <div className="inv-field"><span>Add from the price list</span><BrandSelect label="Add from the price list" placeholder="Choose an item" searchable value="" options={PRICE_OPTIONS} disabled={items.length >= MAX_ITEMS && !items.some(isBlank)} onChange={(value) => {
+                  const entry = PRICE_GROUPS.flatMap((group) => group.items).find((item) => `${item.item}|${item.size}` === value);
+                  if (entry) addItems([{ description: `${entry.item}, ${entry.size}`, quantity: "1", unit_price: ((toCents(entry.price) ?? 0) / 100).toFixed(2) }]);
+                }} /></div>
+                <div className="inv-field"><span>Use a template</span><BrandSelect label="Use a template" placeholder={templates.length ? "Choose a template" : "None saved yet"} disabled={!templates.length} value="" onChange={applyTemplate} options={templates.map((entry) => ({ value: entry.id, label: entry.name, hint: entry.items.map((item) => item.description).join(", ").slice(0, 80) }))} /></div>
+              </div>
+              <ul className="inv-items" data-field="items" tabIndex={-1}>
+                {items.map((item, index) => (
+                  <li key={item.key} className="inv-item">
+                    <label className="inv-field inv-item__what"><span>Item {index + 1}</span><input {...bad(`item-${index}-description`)} value={item.description} onChange={(event) => setItem(item.key, "description", event.target.value)} maxLength={200} autoComplete="off" /></label>
+                    <div className="inv-field"><span id={`qty-${item.key}`}>Quantity</span><QuantityInput {...bad(`item-${index}-quantity`)} aria-labelledby={`qty-${item.key}`} name={`item ${index + 1}`} value={item.quantity} onChange={(value) => setItem(item.key, "quantity", value)} /></div>
+                    <label className="inv-field"><span>Price each</span><MoneyInput {...bad(`item-${index}-unit_price`)} value={item.unit_price} onChange={(value) => setItem(item.key, "unit_price", value)} /></label>
+                    <div className="inv-item__end">
+                      <strong>{formatRand((Number(item.quantity) || 0) * (toCents(item.unit_price) ?? 0))}</strong>
+                      {items.length > 1 && <button type="button" className="inv-link" aria-label={`Remove item ${index + 1}`} onClick={() => { setItems((list) => list.filter((entry) => entry.key !== item.key)); setProblem(null); }}>Remove</button>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div><button type="button" className="inv-button inv-button--quiet" disabled={items.length >= MAX_ITEMS} onClick={() => { setItems((list) => [...list, blankItem(nextKey)]); setNextKey(nextKey + 1); }}>+ Add another item</button></div>
+            </section>
+
+            <section className="surface-card inv-card">
+              <h3><span className="inv-step">3</span> Payment</h3>
+              <div className="inv-grid inv-grid--two">
+                <label className="inv-field"><span>Already paid</span><MoneyInput {...bad("amount_paid")} value={form.amount_paid} onChange={(value) => set("amount_paid", value)} /></label>
+                <div className="inv-field"><span>Payment due</span>
+                  <BrandSelect label="Payment due" searchable={false} value={pickDate || !dueListed ? "pick" : form.due_date} options={[...dueChoices, { value: "pick", label: "Pick a date" }]} onChange={(value) => { setPickDate(value === "pick"); if (value !== "pick") set("due_date", value); }} />
+                  {(pickDate || !dueListed) && <input {...bad("due_date")} type="date" aria-label="Payment due date" min={form.issue_date} value={form.due_date} onChange={(event) => set("due_date", event.target.value)} />}
+                </div>
+              </div>
+              <details className="inv-more" open={moreOpen} onToggle={(event) => setMoreOpen(event.currentTarget.open)}>
+                <summary>More options</summary>
+                <div className="inv-grid">
+                  <div className="inv-grid inv-grid--two">
+                    <label className="inv-field"><span>Discount</span><MoneyInput {...bad("discount")} value={form.discount} onChange={(value) => set("discount", value)} /></label>
+                    <label className="inv-field"><span>Invoice date</span><input {...bad("issue_date")} type="date" value={form.issue_date} onChange={(event) => set("issue_date", event.target.value)} /></label>
+                  </div>
+                  <label className="inv-field"><span>Customer address</span><input {...bad("bill_to_address")} maxLength={300} value={form.bill_to_address} onChange={(event) => set("bill_to_address", event.target.value)} autoComplete="off" /></label>
+                  <label className="inv-field"><span>Note on the invoice</span><textarea {...bad("notes")} rows={3} maxLength={600} value={form.notes} onChange={(event) => set("notes", event.target.value)} /></label>
+                </div>
+              </details>
+            </section>
+
+            <div className="inv-bar">
+              {problemLine}
+              <div className="inv-bar__row">
+                <dl aria-label="Invoice totals">
+                  <div><dt>Total{vatRate ? ` with ${vatRate}% VAT` : ""}</dt><dd>{formatRand(running.total_cents)}</dd></div>
+                  <div><dt>Balance due</dt><dd>{formatRand(running.balance_cents)}</dd></div>
+                </dl>
+                {dirty && <button type="button" className="inv-button inv-button--quiet inv-bar__clear" onClick={clearForm}>Clear</button>}
+                <button type="submit" className="inv-button">Preview invoice</button>
+              </div>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,4 +1,4 @@
-project_id = "qgzpoyyijafblzfiyhoc"
+project_id = "wktgvbcmcldfcajceyzd"
 
 # These values mirror the existing production Auth configuration. Keep them
 # explicit so config deployments do not substitute local development defaults.
@@ -15,25 +15,26 @@ enable_confirmations = true
 max_frequency = "1m0s"
 otp_length = 8
 
-# Public function — called from the website with the anon key, so no JWT gate.
+# Public functions. The website sends the project's public key, which the gateway
+# accepts, so its check stays on (checked signed out on 2026-12-01).
 [functions.process-enquiry]
-verify_jwt = false
+verify_jwt = true
 
 # Public website captures. Each endpoint validates its own payload, origin and
-# persistent rate limit, and does not rely on an anonymous browser token.
+# persistent rate limit as well.
 [functions.request-callback]
-verify_jwt = false
+verify_jwt = true
 
 [functions.add-circle-member]
-verify_jwt = false
+verify_jwt = true
 
 # Public Community page functions. A guest may leave a review, while an optional
 # signed-in session is used only to connect their review to their account.
 [functions.submit-community-review]
-verify_jwt = false
+verify_jwt = true
 
 [functions.list-community-reviews]
-verify_jwt = false
+verify_jwt = true
 
 # Resend signs the raw request with a dedicated webhook secret. JWT validation
 # is disabled at the gateway because Resend is not a Supabase user.

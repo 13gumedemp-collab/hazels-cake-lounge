@@ -244,7 +244,7 @@ Deno.serve(async (req) => {
     occasion_book_status: member.recurring_yearly ? "Opted in" : "Not opted in",
     whatsapp_status: whatsappConsent ? "Opted in" : "Not opted in",
   };
-  const businessEmail = Deno.env.get("BUSINESS_EMAIL") ?? "hello@hazelscakelounge.co.za";
+  const businessEmail = Deno.env.get("BUSINESS_EMAIL") ?? "hazelscakelounge@gmail.com";
   await Promise.allSettled([
     sendEmail(supabase, {
       customer_id: customer.id,

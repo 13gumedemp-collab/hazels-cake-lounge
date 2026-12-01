@@ -190,7 +190,7 @@ export function businessVars(): Record<string, string> {
   const site = Deno.env.get("SITE_URL") ?? "https://hazelscakelounge.co.za";
   return {
     business_name: Deno.env.get("RESEND_FROM_NAME") ?? "Hazel's Cake Lounge",
-    business_email: Deno.env.get("BUSINESS_EMAIL") ?? "hello@hazelscakelounge.co.za",
+    business_email: Deno.env.get("BUSINESS_EMAIL") ?? "hazelscakelounge@gmail.com",
     business_phone: Deno.env.get("BUSINESS_PHONE") ?? "073 373 4234",
     admin_dashboard_url: Deno.env.get("ADMIN_DASHBOARD_URL") ??
       "https://admin.hazelscakelounge.co.za",

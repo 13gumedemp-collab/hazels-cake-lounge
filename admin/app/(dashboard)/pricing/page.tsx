@@ -1,36 +1,5 @@
 import Icon from "@/components/Icon";
-
-type PriceItem = {
-  item: string;
-  size: string;
-  price: string;
-};
-
-const CAKES: PriceItem[] = [
-  { item: "Vanilla cake", size: "8 inch", price: "R400" },
-  { item: "Chocolate cake", size: "8 inch", price: "R500" },
-  { item: "Red velvet cake", size: "8 inch", price: "R550" },
-  { item: "Carrot cake", size: "8 inch", price: "R520" },
-];
-
-const BISCUITS: PriceItem[] = [
-  { item: "Single-flavour biscuits", size: "500 g", price: "R125" },
-  { item: "Assorted biscuits", size: "1 kg", price: "R180" },
-  { item: "Assorted biscuits", size: "5 L", price: "R300" },
-  { item: "Butter biscuits", size: "5 L", price: "R250" },
-  { item: "Ginger biscuits", size: "5 L", price: "R300" },
-  { item: "Choc chip biscuits", size: "5 L", price: "R250" },
-  { item: "Jam tarts", size: "5 L", price: "R300" },
-  { item: "Scones", size: "5 L", price: "R250" },
-  { item: "Scones", size: "10 L", price: "R480" },
-];
-
-const RUSKS: PriceItem[] = [
-  { item: "Rusks", size: "500 g", price: "R70" },
-  { item: "Buttermilk rusks", size: "500 g", price: "R70" },
-  { item: "All bran rusks", size: "500 g", price: "R90" },
-  { item: "Raisin rusks", size: "500 g", price: "R90" },
-];
+import { PRICE_GROUPS, type PriceItem } from "@/lib/priceGuide";
 
 const MEMORY_GROUPS = [
   { price: "R70", note: "Plain and buttermilk rusks", accent: "soft" },
@@ -85,9 +54,7 @@ export default function PricingPage() {
       </section>
 
       <div className="pricing-grid mt-4">
-        <PriceList title="Everyday cakes" items={CAKES} />
-        <PriceList title="Biscuits and baked treats" items={BISCUITS} />
-        <PriceList title="Rusks" items={RUSKS} />
+        {PRICE_GROUPS.map((group) => <PriceList key={group.title} title={group.title} items={group.items} />)}
       </div>
     </div>
   );

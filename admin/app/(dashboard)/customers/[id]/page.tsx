@@ -59,7 +59,7 @@ export default async function CustomerProfile({ params }: { params: Promise<{ id
         <div className="customer-profile-hero__tags">
           <span className={customer.email_consent ? "is-on" : ""}>Email {customer.email_consent ? "on" : "off"}</span>
           <span className={customer.whatsapp_consent ? "is-on" : ""}>WhatsApp {customer.whatsapp_consent ? "on" : "off"}</span>
-          <span className="is-on">Phone service on</span>
+          <span className={customer.phone_call_consent ? "is-on" : ""}>Phone service {customer.phone_call_consent ? "on" : "off"}</span>
         </div>
       </section>
 

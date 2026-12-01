@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
     "/customers",
   );
 
-  const businessEmail = Deno.env.get("BUSINESS_EMAIL") ?? "hello@hazelscakelounge.co.za";
+  const businessEmail = Deno.env.get("BUSINESS_EMAIL") ?? "hazelscakelounge@gmail.com";
   await sendToAddress(businessEmail, "callback_request", {
     ...businessVars(),
     phone,
