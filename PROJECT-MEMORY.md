@@ -1822,3 +1822,5 @@ deprecation notice confirming this. The publish action is a Console-only, human 
   been changed on the new backend on 27/11/2026 only and is now in this source.
 - Released on 01/12/2026: website and Command Centre on the new backend. Google sign-in styling is
   allowed in the website security header, where it used to be blocked.
+- Timers: an enquiry without a saved date is raised once instead of every hour, and a reminder that
+  was delivered or bounced is not sent again when the daily check is run twice.

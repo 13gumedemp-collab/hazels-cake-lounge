@@ -13,6 +13,7 @@ Deno.serve(async (req) => {
   const biz = businessVars();
   const businessEmail = Deno.env.get("BUSINESS_EMAIL") ?? "hazelscakelounge@gmail.com";
   const cutoff = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+  const lastHour = Date.now() - 25 * 3600 * 1000;
 
   const { data: orders } = await supabase
     .from("orders")
@@ -28,6 +29,9 @@ Deno.serve(async (req) => {
   let sent = 0;
   for (const o of orders ?? []) {
     if (o.circle_member_id && done.has(o.circle_member_id)) continue;
+    // Without a saved date there is nothing to dedupe on, so it is raised only in
+    // the hour it turns a day old instead of every hour after that.
+    if (!o.circle_member_id && Date.parse(o.created_at) < lastHour) continue;
     const c = o.customer as { full_name: string; email: string } | null;
     const cm = o.circle_member as { person_name: string; occasion_type: string; occasion_date: string } | null;
     if (!c) continue;

@@ -52,8 +52,10 @@ Deno.serve(async (req) => {
   const { data: logs } = await supabase
     .from("reminder_log").select("circle_member_id, reminder_type, customer_id, status, year_sent")
     .eq("year_sent", today.year);
-  const done = new Set((logs ?? []).filter((l) => l.status === "sent" || l.status === "skipped" || l.status === "manually_sent").map((l) => `${l.circle_member_id ?? "x"}|${l.reminder_type}`));
-  const bdayDone = new Set((logs ?? []).filter((l) => l.reminder_type === "birthday_surprise" && l.status === "sent").map((l) => l.customer_id));
+  // A sent email later becomes "delivered" or "bounced", so anything but a failed
+  // attempt counts as already done and is not sent again.
+  const done = new Set((logs ?? []).filter((l) => l.status !== "failed").map((l) => `${l.circle_member_id ?? "x"}|${l.reminder_type}`));
+  const bdayDone = new Set((logs ?? []).filter((l) => l.reminder_type === "birthday_surprise" && l.status !== "failed").map((l) => l.customer_id));
   const annDone = new Set((logs ?? []).filter((l) => l.reminder_type === "anniversary_memory").map((l) => l.circle_member_id));
 
   const { data: waRows } = await supabase.from("whatsapp_reminders_due").select("circle_member_id, reminder_type, created_at").gte("created_at", `${today.year}-01-01`);
@@ -192,7 +194,7 @@ Deno.serve(async (req) => {
       await supabase.from("circle_members").update({ occasion_date: ymd(today.year, mm, dd) }).eq("id", m.id);
       reset++;
     }
-    const summaryDone = new Set((logs ?? []).filter((l) => l.reminder_type === "yearly_summary" && l.status === "sent").map((l) => l.customer_id));
+    const summaryDone = new Set((logs ?? []).filter((l) => l.reminder_type === "yearly_summary" && l.status !== "failed").map((l) => l.customer_id));
     const { data: customers } = await supabase.from("customers").select(`id, full_name, email_consent, circle_members ( person_name, occasion_type, occasion_date, recurring_yearly )`);
     for (const cust of customers ?? []) {
       if (!emailEnabled || cust.email_consent === false || summaryDone.has(cust.id)) continue;
