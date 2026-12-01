@@ -39,6 +39,13 @@ export function messageGuide(name: string): MessageGuide {
   };
 }
 
+// The order of the guide above, so each group is listed once and together.
+const ORDER = Object.keys(MESSAGE_GUIDE);
+export function byGuide(a: { id: string }, b: { id: string }) {
+  const place = (name: string) => (ORDER.includes(name) ? ORDER.indexOf(name) : ORDER.length);
+  return place(a.id) - place(b.id) || a.id.localeCompare(b.id);
+}
+
 // Alerts meant for Hazel must not be offered when writing to a customer.
 export function isCustomerMessage(name: string): boolean {
   return messageGuide(name).audience === "customer";

@@ -1,7 +1,7 @@
 "use client";
 
 import BrandSelect from "@/components/BrandSelect";
-import { isCustomerMessage, messageGuide } from "@/lib/messageGuide";
+import { byGuide, isCustomerMessage, messageGuide } from "@/lib/messageGuide";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -441,11 +441,8 @@ export default function MessageCentre({ logs, threads, messages, suppressions, c
 
   return (
     <div className={`mc ${tab === "inbox" && !writing ? "mc--inbox" : ""} ${showing ? "is-reading" : ""}`}>
-      <div className="mc-top">
-        <h1>Messages</h1>
-        {!writing && <button type="button" className="inv-button" disabled={!!busy} onClick={() => beginCompose()}>New email</button>}
-      </div>
-
+      <div className="mc-bar">
+      <h1>Messages</h1>
       {!writing && (
         <nav className="mc-tabs" aria-label="Messages">
           {([["inbox", "Inbox"], ["templates", "Templates"], ["delivery", "Delivery"], ["suppressed", "Blocked"]] as [CentreTab, string][]).map(([key, label]) => (
@@ -455,6 +452,8 @@ export default function MessageCentre({ logs, threads, messages, suppressions, c
           ))}
         </nav>
       )}
+      {!writing && <button type="button" className="inv-button" disabled={!!busy} onClick={() => beginCompose()}>New email</button>}
+      </div>
       {leaving && (
         <div role="group" aria-label="Leave without saving?" className="mc-ask">
           <p>Your template changes are not saved.</p>
@@ -475,7 +474,7 @@ export default function MessageCentre({ logs, threads, messages, suppressions, c
               <div className="mc-field"><span>Template</span><BrandSelect label="Template" name="template_name" value={template} disabled={!!busy} onChange={setTemplate} options={[
                 { value: "", label: "Write my own" },
                 ...savedTemplates.map((item) => ({ value: `copy:${item.id}`, label: messageGuide(item.templateName).title, hint: "Your version", group: "Your templates" })),
-                ...templates.filter((item) => isCustomerMessage(item.id)).map((item) => ({ value: item.id, label: messageGuide(item.id).title, hint: messageGuide(item.id).when, group: messageGuide(item.id).group })),
+                ...templates.filter((item) => isCustomerMessage(item.id)).sort(byGuide).map((item) => ({ value: item.id, label: messageGuide(item.id).title, hint: messageGuide(item.id).when, group: messageGuide(item.id).group })),
               ]} /></div>
               {customerMembers.length > 0 && <div className="mc-field"><span>Occasion (optional)</span><BrandSelect label="Occasion (optional)" name="circle_member_id" value={occasion} disabled={!!busy} onChange={setOccasion} options={[{ value: "", label: "No occasion" }, ...customerMembers.map((member) => ({ value: member.id, label: member.label }))]} /></div>}
               <label className="mc-field"><span>{template ? "Subject (leave empty to use the template's)" : "Subject"}</span><input id="message-compose-subject" name="subject" value={subject} disabled={!!busy} required={!template} maxLength={200} onChange={(event) => setSubject(event.target.value)} /></label>
@@ -548,6 +547,7 @@ export default function MessageCentre({ logs, threads, messages, suppressions, c
                   <button type="button" className="mc-back" onClick={backToList}><svg viewBox="0 0 8 14" width="8" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M7 1L1 7l6 6" /></svg>Inbox</button>
                   <div className="mc-talk__who"><h2>{selectedGroup.name}</h2><p>{[selectedGroup.latest.contact_email, selectedGroup.queue && QUEUE_NAMES[selectedGroup.queue]].filter(Boolean).join(" · ")}</p></div>
                   <div className="mc-talk__acts">
+                    {!replyOpen && <button type="button" className="inv-button mc-reply-open" onClick={() => startReply(null)}>{replyText.trim() ? "Continue reply" : "Reply"}</button>}
                     {selectedGroup.customerId && <Link href={`/customers/${selectedGroup.customerId}`}>Profile</Link>}
                     <button type="button" disabled={!!busy} onClick={() => void changeStatus(selectedGroup.queue === "done" ? "open" : "close")}>{selectedGroup.queue === "done" ? "Reopen" : "Mark done"}</button>
                   </div>
@@ -578,7 +578,7 @@ export default function MessageCentre({ logs, threads, messages, suppressions, c
                 {replyOpen ? (
                   <form className="mc-reply" onSubmit={previewReply}>
                     <div className="mc-write__head"><p>{replySubject(selectedThread.subject)}</p><button type="button" className="mc-x" aria-label="Close reply" onClick={() => { setReplyOpen(false); setReplyTarget(null); }}>×</button></div>
-                    <label><span className="sr-only">Your reply to {selectedGroup.name}</span><textarea id="message-reply-box" rows={4} value={replyText} onChange={(event) => setReplyDrafts((current) => ({ ...current, [selectedThread.id]: event.target.value }))} maxLength={10000} required placeholder="Write your reply" /></label>
+                    <label><span className="sr-only">Your reply to {selectedGroup.name}</span><textarea id="message-reply-box" rows={6} value={replyText} onChange={(event) => setReplyDrafts((current) => ({ ...current, [selectedThread.id]: event.target.value }))} maxLength={10000} required placeholder="Write your reply" /></label>
                     <div className="mc-foot">
                       <button type="submit" className="inv-button" disabled={!!busy || !replyText.trim()}>Review reply</button>
                       <button type="button" className="inv-button inv-button--quiet" onClick={() => { setReplyOpen(false); setReplyTarget(null); }}>Cancel</button>
@@ -586,7 +586,7 @@ export default function MessageCentre({ logs, threads, messages, suppressions, c
                     </div>
                   </form>
                 ) : (
-                  <div className="mc-replybar"><button type="button" className="inv-button" onClick={() => startReply(null)}>{replyText.trim() ? "Continue reply" : "Reply"}</button></div>
+                  <div className="mc-replybar"><button type="button" className="inv-button mc-reply-open" onClick={() => startReply(null)}>{replyText.trim() ? "Continue reply" : "Reply"}</button></div>
                 )}
               </>
             )}

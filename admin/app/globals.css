@@ -215,6 +215,11 @@ input:autofill, textarea:autofill, select:autofill { filter: none; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: rgba(201,168,76,0.25); border-radius: 6px; }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+/* The menu's scroll strip stays out of sight until the menu is being used. */
+.admin-sidebar nav { scrollbar-gutter: stable; }
+.admin-sidebar nav::-webkit-scrollbar { width: 6px; }
+.admin-sidebar nav::-webkit-scrollbar-thumb, html.theme-dark .admin-sidebar nav::-webkit-scrollbar-thumb { background: transparent; }
+.admin-sidebar nav:hover::-webkit-scrollbar-thumb, html.theme-dark .admin-sidebar nav:hover::-webkit-scrollbar-thumb { background: rgba(201,168,76,0.3); }
 /* Firefox has its own two properties, and Chrome would let them replace these. */
 @supports not selector(::-webkit-scrollbar) {
   html { scrollbar-color: rgba(201,168,76,0.4) transparent; }
@@ -1015,10 +1020,11 @@ html.theme-dark .bselect__none { color: var(--b-soft); }
 
 /* ---------- Messages ---------- */
 .mc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; color: var(--b-text); }
-.mc-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.mc-top h1 { font-size: clamp(1.7rem, 3vw, 2.2rem); }
-.mc-tabs { display: flex; gap: 1.6rem; border-bottom: 1px solid var(--b-line); }
-.mc-tabs button, html.theme-dark .mc-tabs button { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 46px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--b-soft); font-size: 1rem; white-space: nowrap; }
+.mc-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1.6rem; border-bottom: 1px solid var(--b-line); }
+.mc-bar h1 { font-size: 1.7rem; }
+.mc-bar > .inv-button { min-height: 40px; padding-block: 0.3rem; }
+.mc-tabs { display: flex; gap: 1.6rem; }
+.mc-tabs button, html.theme-dark .mc-tabs button { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 52px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--b-soft); font-size: 1rem; white-space: nowrap; }
 .mc-tabs button:hover { color: var(--b-text); }
 .mc-tabs button.is-active, html.theme-dark .mc-tabs button.is-active { border-bottom-color: var(--b-gold); color: var(--b-text); font-weight: 600; }
 .mc-tabs span, .mc-queue span { min-width: 1.3rem; padding: 0 0.35rem; border-radius: 999px; background: var(--b-tint); color: var(--b-gold); font-size: 0.8rem; font-weight: 600; line-height: 1.3rem; text-align: center; }
@@ -1126,16 +1132,35 @@ html.theme-dark .bselect__none { color: var(--b-soft); }
 .mc-check, html.theme-dark .mc-check { color: var(--b-soft); font-size: 0.95rem; line-height: 1.5; }
 .mc-check.is-missing, html.theme-dark .mc-check.is-missing { color: var(--b-bad); }
 
-/* On a computer the inbox fills the screen once, so only the emails scroll. */
+/* On a computer the inbox is the whole screen: no page heading, no frame and no
+   page scroll. Only the list and the open conversation move. */
 @media (min-width: 900px) {
-  .mc--inbox { grid-template-rows: auto auto minmax(0, 1fr); height: calc(100dvh - 140px); min-height: 350px; }
-  .mc--inbox:has(.message-notice), .mc--inbox:has(.mc-ask) { grid-template-rows: auto auto auto minmax(0, 1fr); }
-  .mc--inbox .mc-inbox { min-height: 0; }
+  .mc-bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .admin-main:has(.mc--inbox) { max-width: none; padding: 0; }
+  .admin-page:has(.mc--inbox) { max-width: none; }
+  .mc--inbox { grid-template-rows: auto minmax(0, 1fr); gap: 0; height: calc(100dvh - 76px); min-height: 300px; }
+  .mc--inbox:has(.message-notice), .mc--inbox:has(.mc-ask) { grid-template-rows: auto auto minmax(0, 1fr); }
+  .mc--inbox .mc-bar { padding: 0 1.4rem; background: var(--b-panel); }
+  .mc--inbox .message-notice { margin: 0.6rem 1.4rem; }
+  .mc--inbox .mc-inbox { grid-template-columns: minmax(300px, 24%) minmax(0, 1fr); min-height: 0; border: 0; border-radius: 0; box-shadow: none; background: var(--b-panel); }
+  .mc--inbox .mc-search { padding: 0.7rem 1rem 0.2rem 1.4rem; }
+  .mc--inbox .mc-search input { min-height: 42px; }
+  .mc--inbox .mc-queue { padding: 0 1rem 0 1.4rem; }
+  .mc--inbox .mc-row { padding: 0.7rem 1rem 0.7rem 1.4rem; }
+  .mc--inbox .mc-talk__head { padding: 0.55rem 1.8rem; min-height: 64px; }
+  .mc--inbox .mc-talk__acts { align-items: center; }
+  .mc--inbox .mc-talk__acts .inv-button, html.theme-dark .mc--inbox .mc-talk__acts .inv-button { min-height: 40px; padding: 0.3rem 1.2rem; color: var(--b-on-gold); font-size: 0.98rem; }
+  .mc--inbox .mc-talk__acts .inv-button:hover { text-decoration: none; }
+  .mc--inbox .mc-mails { padding: 0 1.8rem; }
+  .mc--inbox .mc-mail__head { min-height: 46px; padding: 0.7rem 0; }
+  .mc--inbox .mc-mail__body { gap: 0.6rem; padding-bottom: 1rem; }
+  .mc--inbox .mc-body { gap: 0.6rem; max-width: 76ch; }
+  .mc--inbox .mc-body p { line-height: 1.5; }
+  .mc--inbox .mc-reply { padding: 0.7rem 1.8rem; }
+  .mc-replybar { display: none; }
 }
-@media (min-width: 900px) and (max-width: 1023px) { .mc--inbox { height: calc(100dvh - 68px - 24px - 6.5rem - env(safe-area-inset-bottom)); } }
-@media (min-width: 900px) and (max-width: 1180px) { .mc-inbox { grid-template-columns: 300px minmax(0, 1fr); } }
-@media (min-width: 900px) and (max-height: 600px) { .mc--inbox { gap: 0.6rem; height: calc(100dvh - 124px); margin-bottom: -16px; } .mc--inbox .mc-top h1 { font-size: 1.4rem; } .mc--inbox .mc-search { padding-block: 0.6rem 0.2rem; } .mc--inbox .mc-talk__head { padding-block: 0.5rem; } }
-@media (max-height: 720px) { .mc-reply { gap: 0.4rem; padding-block: 0.6rem; } .mc-reply textarea { height: 84px; } }
+@media (min-width: 900px) and (max-width: 1023px) { .mc--inbox { height: calc(100dvh - 68px - 58px - env(safe-area-inset-bottom)); } }
+@media (min-width: 900px) and (max-height: 720px) { .mc--inbox .mc-reply textarea { height: 120px; } }
 /* On a phone the list and the conversation are two screens, and the page scrolls. */
 @media (max-width: 899px) {
   .mc-inbox { grid-template-columns: minmax(0, 1fr); overflow: visible; }
@@ -1143,7 +1168,10 @@ html.theme-dark .bselect__none { color: var(--b-soft); }
   .mc-list { border-right: 0; }
   .mc-rows, .mc-mails { overflow: visible; }
   .mc-talk { display: none; }
-  .is-reading .mc-list, .is-reading .mc-top, .is-reading .mc-tabs { display: none; }
+  .is-reading .mc-list, .is-reading .mc-bar { display: none; }
+  .mc-talk__acts .mc-reply-open { display: none; }
+  .mc-bar { padding-bottom: 0; }
+  .mc-bar .mc-tabs { order: 3; flex: 1 0 100%; margin-top: 0.4rem; }
   .is-reading .mc-talk { display: grid; }
   .mc-back { display: inline-flex; flex: 1 1 100%; }
   .mc-talk__head { padding: 0.5rem 1rem 0.8rem; }

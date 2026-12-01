@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import BrandSelect from "@/components/BrandSelect";
-import { isCustomerMessage, messageGuide } from "@/lib/messageGuide";
+import { byGuide, isCustomerMessage, messageGuide } from "@/lib/messageGuide";
 import {
   DETAIL_LABELS, TEMPLATE_DETAILS, detailsUsed, needsOccasion, occasionValues, templatePieces,
   type TemplateBusiness, type TemplateOccasion, type TemplatePerson,
@@ -105,7 +105,7 @@ export default function TemplatesDesk({ templates, savedNames, people, occasions
     <div className="mc-templates">
       <div className="mc-field mc-templates__pick"><span>Template</span>
         <BrandSelect label="Template" placeholder="Choose a template" value={choice} disabled={Boolean(busy)} onChange={(next) => { if (dirty && next !== choice) setWaiting(next); else void load(next); }}
-          options={templates.filter((item) => isCustomerMessage(item.id)).map((item) => ({ value: item.id, label: messageGuide(item.id).title, hint: savedNames.includes(item.id) ? "You have changed this one" : undefined, group: messageGuide(item.id).group }))} />
+          options={templates.filter((item) => isCustomerMessage(item.id)).sort(byGuide).map((item) => ({ value: item.id, label: messageGuide(item.id).title, hint: savedNames.includes(item.id) ? "You have changed this one" : undefined, group: messageGuide(item.id).group }))} />
       </div>
       {waiting && (
         <div role="group" aria-label="Discard your changes?" className="mc-ask">

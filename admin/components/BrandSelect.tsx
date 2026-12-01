@@ -35,6 +35,9 @@ export default function BrandSelect({ label, value, options, onChange, placehold
   const listRef = useRef<HTMLUListElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const typed = useRef({ text: "", at: 0 });
+  // The list follows the keyboard only. Following the mouse as well pulled it
+  // back to the item under the pointer while it was being scrolled.
+  const follow = useRef(true);
 
   const canSearch = searchable ?? options.length > 8;
   const selected = options.find((option) => option.value === value);
@@ -49,6 +52,7 @@ export default function BrandSelect({ label, value, options, onChange, placehold
   function show() {
     if (disabled) return;
     setQuery("");
+    follow.current = true;
     setActive(Math.max(0, options.findIndex((option) => option.value === value)));
     setOpen(true);
   }
@@ -119,7 +123,7 @@ export default function BrandSelect({ label, value, options, onChange, placehold
   }, [open, ready, canSearch]);
 
   useEffect(() => {
-    if (open) document.getElementById(optionId(active))?.scrollIntoView({ block: "nearest" });
+    if (open && follow.current) document.getElementById(optionId(active))?.scrollIntoView({ block: "nearest" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, ready, active]);
 
@@ -150,6 +154,7 @@ export default function BrandSelect({ label, value, options, onChange, placehold
   function onPanelKey(event: KeyboardEvent) {
     const last = shown.length - 1;
     const inSearch = event.target === searchRef.current;
+    follow.current = true;
     if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); hide(); }
     else if (event.key === "Tab") { event.preventDefault(); hide(); }
     else if (event.key === "ArrowDown") { event.preventDefault(); setActive((index) => Math.min(last, index + 1)); }
@@ -196,7 +201,7 @@ export default function BrandSelect({ label, value, options, onChange, placehold
               <input
                 ref={searchRef} type="search" className="bselect__search" placeholder="Type to search" aria-label={`Search: ${label}`} autoComplete="off"
                 aria-controls={listId} aria-activedescendant={shown.length ? optionId(active) : undefined}
-                value={query} onChange={(event) => { setQuery(event.target.value); setActive(0); }}
+                value={query} onChange={(event) => { follow.current = true; setQuery(event.target.value); setActive(0); }}
               />
             )}
             <ul ref={listRef} id={listId} role="listbox" aria-label={label} tabIndex={-1} className="bselect__list" aria-activedescendant={shown.length ? optionId(active) : undefined}>
@@ -206,7 +211,7 @@ export default function BrandSelect({ label, value, options, onChange, placehold
                   <div
                     id={optionId(index)} role="option" aria-selected={option.value === value} data-value={option.value}
                     className={`bselect__option ${index === active ? "is-active" : ""}`}
-                    onPointerMove={(event) => { if (event.pointerType === "mouse" && index !== active) setActive(index); }}
+                    onPointerMove={(event) => { if (event.pointerType === "mouse" && index !== active) { follow.current = false; setActive(index); } }}
                     onClick={() => choose(index)}
                   >
                     <span className="bselect__text"><span>{option.label}</span>{option.hint && <small>{option.hint}</small>}</span>
