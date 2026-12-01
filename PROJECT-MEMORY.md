@@ -1820,3 +1820,5 @@ deprecation notice confirming this. The publish action is a Console-only, human 
   reach the old project by accident.
 - `account-created-alert`: alerts Hazel once, in plain words, when its email cannot be sent. This had
   been changed on the new backend on 27/11/2026 only and is now in this source.
+- Released on 01/12/2026: website and Command Centre on the new backend. Google sign-in styling is
+  allowed in the website security header, where it used to be blocked.
