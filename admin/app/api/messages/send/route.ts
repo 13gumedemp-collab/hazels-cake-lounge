@@ -2,8 +2,9 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { findAdminEmailTemplateCopy } from "@/lib/adminEmailTemplateCopies";
 import { COOKIE, verifySession } from "@/lib/auth";
-import { formatOccasionDate, labelOccasion, normalizeInboxAddress, reviewedEmail } from "@/lib/inboxEmail";
+import { labelOccasion, normalizeInboxAddress, reviewedEmail } from "@/lib/inboxEmail";
 import { supabaseAdmin } from "@/lib/supabaseServer";
+import { DETAIL_LABELS, needsOccasion, occasionValues, personValues } from "@/lib/templateValues";
 
 const TEMPLATE_FOR_REMINDER: Record<string, string> = {
   one_month: "reminder_one_month",
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest) {
 
   const sb = supabaseAdmin();
   const [{ data: customer, error: customerError }, { data: member, error: memberError }] = await Promise.all([
-    sb.from("customers").select("id, full_name, first_name, email, whatsapp_number").eq("id", customerId).maybeSingle(),
+    sb.from("customers").select("id, full_name, first_name, last_name, email, whatsapp_number").eq("id", customerId).maybeSingle(),
     memberId
       ? sb.from("circle_members").select("id, person_name, occasion_type, occasion_date, relationship_to_customer").eq("id", memberId).eq("customer_id", customerId).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
@@ -69,17 +70,13 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  const known = occasionValues(member);
   const variables = {
-    first_name: customer.first_name || customer.full_name.split(/\s+/)[0],
-    customer_name: customer.full_name,
-    customer_email: customer.email,
-    customer_phone: customer.whatsapp_number || "",
-    person_name: isReview || draft ? member?.person_name?.trim() || null : member?.person_name || "your special person",
-    occasion_type: isReview || draft
-      ? (/^other$/i.test(member?.occasion_type?.trim() || "") ? null : member?.occasion_type?.trim() || null)
-      : member?.occasion_type || "occasion",
-    occasion_date: isReview || draft ? formatOccasionDate(member?.occasion_date) : pretty(member?.occasion_date || null),
-    relationship: member?.relationship_to_customer || "",
+    ...personValues(customer),
+    ...(isReview || draft ? known : {
+      person_name: known.person_name || "your special person", occasion_type: known.occasion_type || "occasion",
+      occasion_date: pretty(member?.occasion_date || null), relationship: known.relationship,
+    }),
   };
   const { data, error } = await sb.functions.invoke("send-email", {
     body: {
@@ -102,10 +99,10 @@ export async function POST(req: NextRequest) {
   });
   if (isReview) {
     if (data?.missing_fields?.length) {
-      const needsOccasion = data.missing_fields.some((field: string) => ["person_name", "occasion_type", "occasion_date", "relationship"].includes(field));
-      const advice = needsOccasion
-        ? (member ? "This template needs occasion details that are missing. Update the saved occasion, choose another one, or write your own email." : "Choose a saved occasion with a name, type and date to use this template, or write your own email.")
-        : "This template needs information that isn’t available in the inbox. Choose another template or write your own email.";
+      const fields = data.missing_fields as string[];
+      const names = fields.map((field) => DETAIL_LABELS[field] ?? field.replaceAll("_", " ")).join(", ");
+      const who = customer.first_name || customer.full_name || "this customer";
+      const advice = `This template needs details that are missing for ${who}: ${names}. ${needsOccasion(fields) ? (member ? "Choose another occasion, or write your own email." : "Choose one of their saved occasions, or write your own email.") : "Add them to the customer, take them out of the template, or write your own email."}`;
       return NextResponse.json({ error: advice }, { status: 422 });
     }
     if (error || !data?.preview) return NextResponse.json({ error: "We couldn’t load that template. Choose another or write an email without a template." }, { status: 422 });

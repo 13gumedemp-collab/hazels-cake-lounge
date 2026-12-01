@@ -1,7 +1,7 @@
 // Mirror the customer-facing inputs supplied by the manual composer. Never
 // expose internal-only placeholders (e.g. admin dashboard links) in copies.
 export const reusableTemplateFields = [
-  "first_name", "customer_name", "customer_email", "customer_phone",
+  "first_name", "last_name", "customer_name", "customer_email", "customer_phone",
   "person_name", "occasion_type", "occasion_date", "relationship",
   "business_name", "business_email", "business_phone", "enquiry_url",
 ] as const;

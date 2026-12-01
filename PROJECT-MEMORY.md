@@ -1844,3 +1844,21 @@ deprecation notice confirming this. The publish action is a Console-only, human 
 - Analytics: line graphs, date periods, own dates, comparison with the period before, tables and a
   figures file. Days are South African days, history over 1 000 rows is read in parts, and no names
   or contact details are read.
+- Released on 01/12/2026: the changes above (website and Command Centre, commit `7bf6343`).
+
+### 01/12/2026 Messages page and moving graphs (Claude)
+
+- White spaces in emails: only the page did that. A layout rule for the heading of each email also
+  caught its text and spread the paragraphs out like columns. The emails themselves were sent with
+  normal spacing. The stored text has one space at the start of some lines, tidied when shown.
+- Messages has four tabs: Inbox, Templates, Delivery, Blocked. The inbox fills the screen once on a
+  computer, so only the emails scroll. On a phone the list and the conversation are two screens.
+  Lists show 40 at a time and a conversation its last three emails.
+- Reply has Cancel and X, and keeps half-written words.
+- `TemplatesDesk` replaces `ReusableTemplateEditor`. `lib/templateValues.ts` holds what each detail
+  becomes for a person and is used by the preview and by the real send, so they agree.
+  `last_name` is a new detail. Missing details are named for that person.
+- The top bar is solid. Emails written by the system use `https://www.hazelscakelounge.co.za`; one
+  email from October 2026, sent by the old system, has the old address, which still forwards.
+- Analytics: the lines draw themselves, the bars grow and the numbers count. Nothing moves when a
+  device asks for reduced motion.

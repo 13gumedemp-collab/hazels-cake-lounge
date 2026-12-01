@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import BrandDate from "@/components/BrandDate";
 import BrandSelect from "@/components/BrandSelect";
 import LineChart from "@/components/LineChart";
@@ -45,8 +45,33 @@ function Change({ now, before, lessIsBetter, points }: { now: number | null; bef
   const up = by === null || Math.round(by) > 0, flat = by !== null && Math.round(by) === 0;
   return <em className={flat ? "" : up !== Boolean(lessIsBetter) ? "is-good" : "is-bad"}>{flat ? "" : up ? "▲ " : "▼ "}{amount}</em>;
 }
+// Counts from the last number to the new one. The words around it stay put.
+function Counting({ text }: { text: string }) {
+  const found = /[\d\u00a0]*\d(?:\.\d)?/.exec(text)?.[0] ?? "";
+  const to = Number(found.replace(/\u00a0/g, ""));
+  const [shown, setShown] = useState(to);
+  const from = useRef(0);
+  useEffect(() => {
+    if (!found || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setShown(to); from.current = to; return; }
+    const start = from.current, began = performance.now();
+    let frame = 0;
+    const tick = (time: number) => {
+      const part = Math.min(1, (time - began) / 800);
+      const value = start + (to - start) * (1 - (1 - part) ** 3);
+      from.current = value;
+      setShown(part === 1 ? to : value);
+      if (part < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [found, to]);
+  if (!found) return <>{text}</>;
+  const now = shown === to ? found : whole(shown);
+  return <><span aria-hidden="true">{text.replace(found, now)}</span><span className="sr-only">{text}</span></>;
+}
+
 function Tile({ label, value, change, note }: { label: string; value: string; change?: React.ReactNode; note?: string }) {
-  return <article className="surface-card an-tile"><h3>{label}</h3><strong>{value}</strong>{change}{note && <small>{note}</small>}</article>;
+  return <article className="surface-card an-tile"><h3>{label}</h3><strong><Counting text={value} /></strong>{change}{note && <small>{note}</small>}</article>;
 }
 
 export default function AnalyticsDesk({ facts }: { facts: Facts }) {

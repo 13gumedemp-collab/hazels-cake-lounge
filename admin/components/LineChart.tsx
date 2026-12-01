@@ -14,6 +14,7 @@ export default function LineChart({ title, note, buckets, series, format = Strin
   const [width, setWidth] = useState(0);
   const [at, setAt] = useState<number | null>(null);
   const [table, setTable] = useState(false);
+  const [seen, setSeen] = useState(false);
 
   useEffect(() => {
     const element = box.current;
@@ -21,7 +22,10 @@ export default function LineChart({ title, note, buckets, series, format = Strin
     const watch = new ResizeObserver(() => setWidth(element.clientWidth));
     watch.observe(element);
     setWidth(element.clientWidth);
-    return () => watch.disconnect();
+    // The line draws itself when it comes into view, not before.
+    const view = new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) { setSeen(true); view.disconnect(); } }, { threshold: 0.25 });
+    view.observe(element);
+    return () => { watch.disconnect(); view.disconnect(); };
   }, [table]);
   useEffect(() => { setAt(null); }, [buckets.length, buckets[0]?.from]);
 
@@ -41,6 +45,8 @@ export default function LineChart({ title, note, buckets, series, format = Strin
   const every = Math.max(1, Math.ceil((count - 1) / room));
   const shown = buckets.map((_, index) => index).filter((index) => index === count - 1 || (index % every === 0 && (count - 1 - index) * (inner / Math.max(1, count - 1)) >= 80));
   const empty = max === 0;
+  // A new set of numbers draws again from the start.
+  const draw = series.map((line) => line.values.join()).join("|") + buckets[0]?.from;
 
   function nearest(event: PointerEvent<SVGSVGElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -73,7 +79,7 @@ export default function LineChart({ title, note, buckets, series, format = Strin
           </table>
         </div>
       ) : (
-        <div ref={box} className="an-plot">
+        <div ref={box} className={`an-plot ${seen ? "is-in" : ""}`}>
           {width > 0 && (
             <svg
               width={width} height={height} role="img" aria-label={spoken} tabIndex={0} onPointerMove={nearest} onPointerDown={nearest}
@@ -87,11 +93,17 @@ export default function LineChart({ title, note, buckets, series, format = Strin
               ))}
               {shown.map((index) => <text key={index} className="an-tick" x={x(index)} y={height - 8} textAnchor={count === 1 ? "middle" : index === 0 ? "start" : index === count - 1 ? "end" : "middle"}>{buckets[index].label}</text>)}
               {at !== null && <line className="an-cross" x1={tip} x2={tip} y1={top} y2={height - bottom} />}
-              {series.length === 1 && count > 1 && !empty && <path className={`an-area an-area--${series[0].slot}`} d={`${path(series[0].values)}L${x(count - 1)} ${y(0)}L${x(0)} ${y(0)}Z`} />}
-              {count > 1 && series.map((line) => <path key={line.name} className={`an-line an-line--${line.slot}`} d={path(line.values)} />)}
+              {series.length === 1 && count > 1 && !empty && <path key={`area-${draw}`} className={`an-area an-area--${series[0].slot}`} d={`${path(series[0].values)}L${x(count - 1)} ${y(0)}L${x(0)} ${y(0)}Z`} />}
+              {count > 1 && series.map((line) => <path key={`${line.name}-${draw}`} pathLength={1} className={`an-line an-line--${line.slot}`} d={path(line.values)} />)}
               {series.map((line) => {
                 const index = at ?? count - 1;
-                return <circle key={line.name} className={`an-dot an-dot--${line.slot}`} cx={x(index)} cy={y(line.values[index] ?? 0)} r={4.5} />;
+                const spot = { transform: `translate(${x(index).toFixed(1)}px, ${y(line.values[index] ?? 0).toFixed(1)}px)` };
+                return (
+                  <g key={`${line.name}-${draw}`} className="an-point" style={spot}>
+                    {at === null && !empty && <circle className={`an-pulse an-dot--${line.slot}`} r={4.5} />}
+                    <circle className={`an-dot an-dot--${line.slot}`} r={at === null ? 4.5 : 5.5} />
+                  </g>
+                );
               })}
             </svg>
           )}
