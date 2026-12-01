@@ -65,8 +65,8 @@ Deno.serve(async (req) => {
     sent_at: result.status === "sent" ? new Date().toISOString() : null,
   }).eq("auth_user_id", user.id);
 
-  if (result.status === "failed") {
-    await notify(supabase, "account_alert_failed", `New-account email alert failed for ${customer.full_name}: ${result.error ?? "Unknown error"}`, "high", "/customers");
+  if (result.status === "failed" && delivery?.status !== "failed") {
+    await notify(supabase, "account_alert_failed", `Hazel was not emailed about ${customer.full_name}'s new account because ${/\b401\b|api key/i.test(result.error ?? "") ? "the email service did not accept the sending key" : "the email could not be sent"}. It will try again the next time they visit their account.`, "high", "/customers");
   }
 
   return json({ status: result.status, error: result.error ?? null });

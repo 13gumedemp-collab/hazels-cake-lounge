@@ -1818,3 +1818,5 @@ deprecation notice confirming this. The publish action is a Console-only, human 
   and deletes an enquiry permanently. It remains in history if the owner wants it.
 - `supabase/.temp/linked-project.json` is no longer tracked, so a command run from here cannot
   reach the old project by accident.
+- `account-created-alert`: alerts Hazel once, in plain words, when its email cannot be sent. This had
+  been changed on the new backend on 27/11/2026 only and is now in this source.
