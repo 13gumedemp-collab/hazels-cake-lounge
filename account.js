@@ -11,6 +11,37 @@ const supabase = createClient(SB_URL, SB_ANON, {
 });
 const $ = (s, root = document) => root.querySelector(s);
 
+// On phones Google sign-in is a page change, not a pop-up: on an iPhone the
+// pop-up can lose its way back after a password is typed and sit on a blank
+// page. Google sends the customer to /api/google-sign-in, which hands the token
+// back here after the #. The one-time code that goes with it stays in this tab.
+const GOOGLE_SITE = 'https://www.hazelscakelounge.co.za';
+const GOOGLE_LOGIN_URI = `${GOOGLE_SITE}/api/google-sign-in`;
+const GOOGLE_NONCE_KEY = 'hcl-google-nonce';
+function googleUsesPageChange() {
+  // Only the live address is registered with Google for this; anywhere else keeps the pop-up.
+  if (location.origin !== GOOGLE_SITE) return false;
+  const asked = new URLSearchParams(location.search).get('google');
+  if (asked === 'page') return true;
+  if (asked === 'popup') return false;
+  return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
+    || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+    || matchMedia('(hover: none) and (pointer: coarse)').matches;
+}
+// Read before anything else on the page makes a new one-time code.
+const googleReturn = (() => {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const credential = params.get('google_credential');
+  const failed = params.has('google_error');
+  if (!credential && !failed) return null;
+  history.replaceState(null, '', location.pathname + location.search);
+  let nonce = '';
+  try { nonce = sessionStorage.getItem(GOOGLE_NONCE_KEY) || ''; sessionStorage.removeItem(GOOGLE_NONCE_KEY); } catch { /* private mode */ }
+  return { credential: failed ? '' : credential, nonce };
+})();
+// While that sign-in finishes, the empty first session is not shown as signed out.
+let googleFinishing = Boolean(googleReturn?.credential && googleReturn?.nonce);
+
 // Short messages appear on the page and clear themselves, instead of the
 // browser's own pop-up boxes.
 let noteTimer;
@@ -122,6 +153,8 @@ function friendly(error, fallback = 'Something went wrong. Please try again.') {
   if (/signups not allowed|disabled/i.test(m)) return 'New accounts are not open right now. Please contact Hazel.';
   if (/rate limit|too many|after \d+ seconds/i.test(m)) return 'Please wait a moment before trying again.';
   if (/password/i.test(m) && /short|least/i.test(m)) return 'Please use at least 8 characters for your password.';
+  // A Google token that was refused says nothing useful to a customer.
+  if (/id token|id_token|nonce|issuer|audience|jwt/i.test(m)) return fallback;
   return m || fallback;
 }
 
@@ -242,12 +275,17 @@ async function initialiseGoogleSignIn() {
     await waitForGoogleIdentity();
     const { nonce, hashedNonce } = await createGoogleNonce();
     googleNonce = nonce;
+    let pageChange = googleUsesPageChange();
+    if (pageChange) {
+      try { sessionStorage.setItem(GOOGLE_NONCE_KEY, nonce); } catch { pageChange = false; }
+    }
     window.google.accounts.id.initialize({
       client_id: GOOGLE_CLIENT_ID,
       callback: completeGoogleSignIn,
       nonce: hashedNonce,
       use_fedcm_for_prompt: true,
       cancel_on_tap_outside: true,
+      ...(pageChange ? { ux_mode: 'redirect', login_uri: GOOGLE_LOGIN_URI } : {}),
     });
     const width = Math.min(400, Math.max(120, Math.floor(target.getBoundingClientRect().width || 320)));
     window.google.accounts.id.renderButton(target, {
@@ -2145,12 +2183,36 @@ supabase.auth.onAuthStateChange((event, session) => {
     authStatus.textContent = 'Choose your new password.';
     return;
   }
+  if (googleFinishing && !session) return;
   beginAccountLoad(session);
 });
 const initialAuthLoadVersion = authLoadVersion;
-supabase.auth.getSession().then(({ data }) => {
-  // If a confirmation or sign-in event completed while this first session read
-  // was pending, that read describes the old browser session and must be ignored.
-  if (authLoadVersion !== initialAuthLoadVersion) return;
-  beginAccountLoad(data.session);
-});
+function readFirstSession() {
+  supabase.auth.getSession().then(({ data }) => {
+    // If a confirmation or sign-in event completed while this first session read
+    // was pending, that read describes the old browser session and must be ignored.
+    if (authLoadVersion !== initialAuthLoadVersion) return;
+    beginAccountLoad(data.session);
+  });
+}
+// Back from Google on a phone: keep "Getting everything ready" on screen while
+// the sign-in finishes, then the signed-in event opens the account as usual.
+async function finishGoogleReturn({ credential, nonce }) {
+  const problem = 'Google sign-in did not finish. Please try again.';
+  if (!credential || !nonce) {
+    readFirstSession();
+    authStatus.textContent = problem;
+    return;
+  }
+  googleSignInBusy = true;
+  authStatus.textContent = 'Signing you in securely...';
+  const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: credential, nonce });
+  googleSignInBusy = false;
+  googleFinishing = false;
+  if (error) {
+    readFirstSession();
+    authStatus.textContent = friendly(error, problem);
+  }
+}
+if (googleReturn) void finishGoogleReturn(googleReturn);
+else readFirstSession();
