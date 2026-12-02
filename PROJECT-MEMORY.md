@@ -1918,3 +1918,19 @@ deprecation notice confirming this. The publish action is a Console-only, human 
 - Live: website `dpl_73RCsbwor5HrK6KbUVao5CQ6WqNa`, Command Centre `dpl_AC8L6shZSaJBGXoWHS14UM52cTiK`.
   Rollback: website `dpl_2SxAoJJjGi25nNS3jPX49pdDg7ei`, Command Centre `dpl_2D8ed2Uiq2oSiyaPvwJvXF3idvQU`
   (the database additions can stay; the old Command Centre does not use them).
+
+### 02/12/2026 Analytics in tabs, QR codes with the round logo (Claude, approved by the owner)
+
+- Analytics is six tabs (Orders, Website, QR codes, Money, Customers, Messages) instead of one long
+  page. Every part stays loaded but hidden, so "Download these figures" still has every column. The
+  chosen tab is kept in the address as `part=` (Orders has none); arrow keys move between tabs.
+- The QR codes part says "No enquiries, reviews or saved dates after a scan yet" when there were
+  scans but none of those.
+- The two printed codes now carry the round cake-stand logo (`public/brand/hazels-logo.jpeg`,
+  cut around its gold ring) in a round space of about 30% across, level H. Both read back at every
+  size down to 120 pixels, blurred and sharp. Made by `harness/make-qr3.cjs`; copies are in the
+  owner's Downloads as "Hazel's Review QR code - after delivery" and "Hazel's Website QR code -
+  marketing" (PNG and SVG).
+- Tests: `analytics-tabs-test.cjs` 115, `qr-delete-ui-test.cjs` 54.
+- Live: Command Centre `dpl_Bm1n8WobExf3v5KET1HGmQDkYbmh` (commit `ae7ae73`). Rollback:
+  `dpl_AC8L6shZSaJBGXoWHS14UM52cTiK`.
