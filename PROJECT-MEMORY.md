@@ -1880,3 +1880,20 @@ deprecation notice confirming this. The publish action is a Console-only, human 
 - `0030_invoice_payments.sql` (applied): `paid_on` and `paid_before_cents`. Invoices can be marked as
   paid on a day and taken back exactly. It sends nothing and does not change the order. Analytics shows
   payments received, paid, unpaid, overdue and days until paid.
+
+### 02/12/2026 Google sign-in on phones (Claude, approved by the owner)
+
+- On an iPhone the Google pop-up was left on a blank page after a password was typed: its last
+  step must hand the token back to the website tab and that link was lost. Phones and tablets on
+  `https://www.hazelscakelounge.co.za` now use Google's page-change mode. Computers, previews and
+  local copies keep the pop-up. `?google=page` or `?google=popup` forces one way for a check.
+- Google posts the token to `api/google-sign-in.js` (a Vercel function, the website's first). It
+  checks the sender, Google's double-submit code when the browser sent it, and that the token is
+  Google's and for this client, then sends the customer to `/account#google_credential=...`.
+  `account.js` clears the address at once and signs in with the one-time code kept in that tab
+  (`hcl-google-nonce`), so a token posted from anywhere else cannot sign anyone in.
+- Google Cloud: `https://www.hazelscakelounge.co.za/api/google-sign-in` was added to the existing
+  web client's authorised redirect URIs. Every earlier entry was kept; no client or secret changed.
+- Tests: `google-return-test.cjs`, 43 checks. Live: the address answers, bad posts are refused, and
+  Google accepts the return address. Not tested on a real iPhone by Claude.
+- Live: website `dpl_2SxAoJJjGi25nNS3jPX49pdDg7ei` (commit `404c24b`). Rollback: `dpl_7bEKpHMZ5i6guxP4Jr9gmTAnzpDV`.
