@@ -33,14 +33,7 @@ import { supabaseUrl as SB_URL, supabasePublishableKey as SB_ANON } from './stor
   $$('.nav__brand').forEach((brand) => {
     brand.innerHTML = '<span class="nav__brand-copy"><span>Hazel\'s</span><em>Cake Lounge</em></span>';
   });
-  let favicon = document.querySelector('link[rel="icon"]');
-  if (!favicon) {
-    favicon = document.createElement('link');
-    favicon.setAttribute('rel', 'icon');
-    favicon.setAttribute('type', 'image/png');
-    document.head.append(favicon);
-  }
-  favicon.setAttribute('href', '/brand/hazels-h-mark.png');
+  // The tab icon is the round logo set in each page's head; nothing swaps it here.
 
   /* ---- Loader curtain ---- */
   const loader = $('#loader');

@@ -12,16 +12,16 @@
   <meta property="og:title" content="Cake Occasion Reminder Service | Hazel's Cake Lounge" />
   <meta property="og:description" content="Save a future birthday, wedding or celebration cake date for free. Hazel's Cake Lounge will email you before the occasion, then you can order later." />
   <meta property="og:url" content="https://www.hazelscakelounge.co.za/occasion-book" />
-  <meta property="og:image" content="https://www.hazelscakelounge.co.za/brand/hazels-share.jpg" />
-  <meta property="og:image:secure_url" content="https://www.hazelscakelounge.co.za/brand/hazels-share.jpg" />
+  <meta property="og:image" content="https://www.hazelscakelounge.co.za/brand/hazels-share-logo.jpg" />
+  <meta property="og:image:secure_url" content="https://www.hazelscakelounge.co.za/brand/hazels-share-logo.jpg" />
   <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="The Hazel's Cake Lounge logo, a gold H" />
+  <meta property="og:image:alt" content="The Hazel's Cake Lounge logo: a cake on a stand inside a gold circle" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Cake Occasion Reminder Service | Hazel's Cake Lounge" />
   <meta name="twitter:description" content="Save a future birthday, wedding or celebration cake date for free. Hazel's Cake Lounge will email you before the occasion, then you can order later." />
-  <meta name="twitter:image" content="https://www.hazelscakelounge.co.za/brand/hazels-share.jpg" />
+  <meta name="twitter:image" content="https://www.hazelscakelounge.co.za/brand/hazels-share-logo.jpg" />
   <link rel="canonical" href="https://www.hazelscakelounge.co.za/occasion-book" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -54,82 +54,33 @@
   </header>
 
   <main id="top">
-    <section class="page-hero">
-      <p class="page-hero__eyebrow reveal-up">The Occasion Book</p>
-      <h1 class="page-hero__title">
-        <span class="kinetic" data-split="words" data-stagger="0.06" data-distance="30">Save the date.</span>
-        <span class="kinetic gold" data-split="words" data-stagger="0.06" data-distance="30" data-delay="0.12">Order later.</span>
-      </h1>
-      <p class="page-hero__lede reveal-up">Save an important date for free. No order or payment today. I will email you before the event.</p>
-      <span class="hero-rule reveal-up"></span>
-    </section>
-
-    <!-- How I remember: a quiet, looping sequence -->
-    <section class="seq reveal-up" aria-label="How I reach out before each occasion">
-      <p class="seq__eyebrow">Your email reminders</p>
-      <div class="seq__track">
-        <span class="seq__line"></span>
-        <span class="seq__line seq__line--lit"></span>
-        <div class="seq__step" style="--i:0">
-          <span class="seq__dot"></span>
-          <span class="seq__when">One month before</span>
-          <span class="seq__note">Time to start planning.</span>
-        </div>
-        <div class="seq__step" style="--i:1">
-          <span class="seq__dot"></span>
-          <span class="seq__when">Two weeks before</span>
-          <span class="seq__note">Choose whether to order.</span>
-        </div>
-        <div class="seq__step" style="--i:2">
-          <span class="seq__dot"></span>
-          <span class="seq__when">One week before</span>
-          <span class="seq__note">Your final reminder.</span>
-        </div>
-      </div>
-      <p class="seq__foot">Order only if you want to.</p>
-    </section>
-
-    <!-- Add another occasion -->
-    <section class="contactwrap">
-      <aside class="info reveal-up">
-        <h2 class="info__title">How it works</h2>
-        <div class="info__row">
-          <span class="info__label">Save the date</span>
-          <p>Add the event and its date.</p>
-        </div>
-        <div class="info__row">
-          <span class="info__label">Get reminders</span>
-          <p>I will email you one month, two weeks, and one week before.</p>
-        </div>
-        <div class="info__row">
-          <span class="info__label">Order later</span>
-          <p>If you want a cake, enquire and pay when you are ready.</p>
-        </div>
-      </aside>
-
-      <div class="formwrap">
+    <!-- One column, few words: what the Occasion Book does, then the form. -->
+    <section class="quiet">
+      <p class="quiet__eyebrow">The Occasion Book</p>
+      <h1 class="quiet__title">Save a date.<br /><span class="gold">Order later.</span></h1>
+      <p class="quiet__lede">It is free. I will email you a month, two weeks and a week before. Order only if you want to.</p>
+      <div class="quiet__form">
         <form class="form" id="addOccasionForm" method="post" novalidate>
           <input class="bot-trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
           <div class="form__row">
-            <label class="field">
-              <span>Your name</span>
-              <input type="text" name="full_name" autocomplete="name" placeholder="Your full name" required />
-            </label>
-            <label class="field">
-              <span>Your email address</span>
-              <input type="email" name="email" autocomplete="email" placeholder="Where I can reach you" required />
-            </label>
+          <label class="field">
+          <span>Your name</span>
+          <input type="text" name="full_name" autocomplete="name" placeholder="Your full name" required />
+          </label>
+          <label class="field">
+          <span>Your email address</span>
+          <input type="email" name="email" autocomplete="email" placeholder="Where I can reach you" required />
+          </label>
           </div>
-
+          
           <div id="occBlocks"></div>
-
+          
           <button type="button" class="enq__add" id="addAnother" data-cursor="link" disabled>+ Add another occasion</button>
           <button type="submit" class="btn btn--solid" data-cursor="link">Save this date</button>
           <p class="form__status" id="addOccasionStatus" role="status" aria-live="polite"></p>
         </form>
       </div>
     </section>
-
   </main>
 
   <footer class="footer">

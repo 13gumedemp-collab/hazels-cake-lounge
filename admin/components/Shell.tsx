@@ -49,9 +49,8 @@ export default function Shell({ counts, children }: { counts: Record<string, num
     <>
       <div className={`px-5 py-6 ${collapsed ? "lg:px-0 lg:justify-center" : ""}`}>
       <div className={`sidebar-wordmark ${collapsed ? "sidebar-wordmark--compact" : ""}`}>
-        {/* Collapsed, the rail keeps a typographic initial rather than the raster
-            logo tile, so the header holds its height without an image. */}
-        {collapsed ? <strong className="sidebar-wordmark__initial">H</strong> : <><strong>Hazel&apos;s</strong><em>Cake Lounge</em></>}
+        {/* Collapsed, the rail shows the round logo, the brand's one mark. */}
+        {collapsed ? <img className="sidebar-wordmark__logo" src="/icon-192.png" alt="Hazel's Cake Lounge" width={38} height={38} /> : <><strong>Hazel&apos;s</strong><em>Cake Lounge</em></>}
         </div>
       </div>
 

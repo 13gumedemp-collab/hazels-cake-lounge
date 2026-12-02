@@ -13,9 +13,9 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://admin.hazelscakelounge.co.za"),
   openGraph: {
     type: "website", siteName: "Hazel's Cake Lounge", title: "Hazel's Command Centre", description: "Private command centre for Hazel's Cake Lounge.",
-    images: [{ url: "/hazels-share.jpg", width: 1200, height: 630, type: "image/jpeg", alt: "The Hazel's Cake Lounge logo, a gold H" }],
+    images: [{ url: "/hazels-share-logo.jpg", width: 1200, height: 630, type: "image/jpeg", alt: "The Hazel's Cake Lounge logo: a cake on a stand inside a gold circle" }],
   },
-  twitter: { card: "summary_large_image", title: "Hazel's Command Centre", images: ["/hazels-share.jpg"] },
+  twitter: { card: "summary_large_image", title: "Hazel's Command Centre", images: ["/hazels-share-logo.jpg"] },
   // Private, so it stays out of search results. Link previews still work.
   robots: { index: false, follow: false },
   manifest: "/manifest.webmanifest",

@@ -1022,7 +1022,8 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
 [data-account-panel="overview"] { max-width:680px; }
 .ovnext { display:flex; align-items:center; gap:1.2rem; padding:.3rem 0 .3rem 1.2rem; margin-bottom:1.8rem;
   border-left:3px solid var(--accent, var(--gold)); }
-.ovnext--empty { border-left-style:dashed; }
+/* Nothing coming up: the same solid line, softer, never dashed. */
+.ovnext--empty { border-left-color:rgba(212,175,55,.45); }
 .ovnext__dot { display:inline-block; width:8px; height:8px; margin-right:.55rem; border-radius:50%;
   background:var(--accent, var(--gold)); vertical-align:middle; }
 .ovnext__body { min-width:0; }
@@ -1519,8 +1520,8 @@ body:has(#floatEnquire) .footer__base { padding-bottom: clamp(4rem, 8vw, 6rem); 
 .account-card__note { color:var(--cream-soft); font-size:.84rem; }
 .bar { display:block; height:2px; width:min(260px,100%); background:rgba(244,236,221,.14); margin-top:.6rem; border-radius:2px; overflow:hidden; }
 .bar i { display:block; height:100%; background:var(--gold-grad); }
-/* A saved date is only a reminder: dashed edge, no money, a quiet pulse. */
-.account-card--date { border-left:2px dashed rgba(212,175,55,.45); }
+/* A saved date is only a reminder: a softer solid edge, no money, a quiet pulse. */
+.account-card--date { border-left:2px solid rgba(212,175,55,.45); }
 .account-card--date span { display:inline-flex; align-items:center; gap:.45rem; }
 /* Sits on a saved-date card, so it stays still like the saved-date pip on the
    grid. Only a cake order earns the bloom. */
@@ -2083,3 +2084,17 @@ select:autofill {
 .account-ask > div > div { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.3rem; }
 .account-ask .btn { flex: 1 1 9rem; min-height: 46px; justify-content: center; text-align: center; }
 .account-note button:focus-visible, .account-ask .btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* Quiet pages (Contact, the Occasion Book): one column, few words, plenty of air. */
+.quiet { width: min(100%, 620px); margin: 0 auto; padding: clamp(8rem,18vh,11rem) clamp(1.4rem,5vw,2rem) clamp(4rem,10vh,7rem); }
+.quiet__eyebrow { font-size: 0.76rem; letter-spacing: 0.3em; text-transform: uppercase; color: var(--gold); }
+.quiet__title { margin-top: 1rem; font-size: clamp(2.4rem, 7vw, 3.6rem); font-weight: 500; letter-spacing: -0.01em; line-height: 1.06; color: var(--cream); }
+.quiet__lede { margin-top: 1.1rem; max-width: 46ch; color: var(--cream-soft); font-size: 1.05rem; line-height: 1.6; }
+.quiet__action { margin-top: 2.2rem; }
+.quiet__list { margin: 3.2rem 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.quiet__list li { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 1.1rem 0; border-bottom: 1px solid var(--line); }
+.quiet__list span { color: var(--cream-soft); font-size: 0.95rem; }
+.quiet__list a { color: var(--cream); text-align: right; overflow-wrap: anywhere; transition: color 0.3s var(--ease); }
+.quiet__list a:hover, .quiet__list a:focus-visible { color: var(--gold); }
+.quiet__note { margin-top: 1.4rem; color: var(--cream-soft); font-size: 0.88rem; opacity: 0.8; }
+.quiet__form { margin-top: 2.6rem; }
