@@ -166,7 +166,7 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
         <Tile label="Customers who ordered before" value={percent(now.repeat)} change={<Change now={now.repeat} before={then?.repeat} points />} note={`Of ${whole(now.buyers)} who ordered in this period`} />
         <Tile label="Dates saved" value={whole(now.dates)} change={<Change now={now.dates} before={then?.dates} />} note="In the Occasion Book" />
         <Tile label="Account visits" value={whole(now.logins)} change={<Change now={now.logins} before={then?.logins} />} note="One for each customer, each day" />
-        <Tile label="Reviews" value={whole(now.reviews)} change={<Change now={now.reviews} before={then?.reviews} />} note={now.rating === null ? "No ratings in this period" : `${now.rating.toFixed(1)} out of 5. ${whole(now.qrReviews)} from QR codes`} />
+        <Tile label="Reviews" value={whole(now.reviews)} change={<Change now={now.reviews} before={then?.reviews} />} note={now.rating === null ? "No ratings in this period" : `${now.rating.toFixed(1)} out of 5. ${whole(now.qrReviews)} from the review code`} />
       </div>
       <div className="an-grid">
         <LineChart title="All customers" note="How many there were by each date" buckets={buckets} series={[{ name: "Customers", slot: 1, values: running(facts.customers, buckets, (row) => row.day) }]} format={whole} total={(values) => whole(values[values.length - 1] ?? 0)} />

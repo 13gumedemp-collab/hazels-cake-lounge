@@ -12,12 +12,10 @@ interface Code {
 }
 interface Report { codes: Code[]; days: { day: string; source: string; scans: number }[]; pages: { source: string; page: string; views: number }[] }
 
-// The printed codes, by the name the website counts them under.
-const CODES: Record<string, { name: string; address: string; leads: string }> = {
-  "Flyer review code": { name: "Review card", address: "hazelscakelounge.co.za/review", leads: "the review form" },
-  "QR code": { name: "See my cakes card", address: "hazelscakelounge.co.za/cakes", leads: "My Work" },
-  "Cake box sticker": { name: "Cake box sticker", address: "hazelscakelounge.co.za/thanks", leads: "the review form" },
-  "Party table card": { name: "Party table card", address: "hazelscakelounge.co.za/party", leads: "My Work" },
+// The two printed codes, by the name the website counts them under.
+const CODES: Record<string, { name: string; address: string; leads: string; use: string }> = {
+  "Flyer review code": { name: "Review code", address: "hazelscakelounge.co.za/review", leads: "the review form", use: "for after a cake is delivered" },
+  "QR code": { name: "My Work code", address: "hazelscakelounge.co.za/cakes", leads: "My Work", use: "for marketing" },
 };
 const ACTIONS: [string, string][] = [["Enquiry form opened", "Opened the enquiry form"], ["Enquiry sent", "Sent an enquiry"], ["Review sent", "Sent a review"], ["Date saved", "Saved a date"], ["Call or WhatsApp requested", "Asked for a call or WhatsApp"]];
 const PAGES: Record<string, string> = {
@@ -95,7 +93,7 @@ export default function QrFigures({ range, before, buckets, onDays }: { range: R
             <tbody>
               {data.now.codes.map((entry) => (
                 <tr key={entry.source}>
-                  <th scope="row"><span className="an-code">{nameOf(entry.source)}<small>{CODES[entry.source] ? `${CODES[entry.source].address}, leads to ${CODES[entry.source].leads}` : ""}</small></span></th>
+                  <th scope="row"><span className="an-code">{nameOf(entry.source)}<small>{CODES[entry.source] ? `${CODES[entry.source].address}. Opens ${CODES[entry.source].leads}, ${CODES[entry.source].use}.` : ""}</small></span></th>
                   <td>{whole(entry.scans)}</td><td>{whole(entry.people)}</td><td>{whole(did(entry, "Enquiry sent"))}</td><td>{whole(did(entry, "Review sent"))}</td>
                   <td>{entry.scans ? duration(entry.seconds / entry.scans) : "None yet"}</td>
                 </tr>

@@ -232,8 +232,7 @@ async function initialise() {
     try {
       session = await setAccountNote();
       const photos = await Promise.all(files.map(async (file) => ({ data_url: await fileToDataUrl(file) })));
-      // Reviews from any printed code (the review card or the cake box sticker) are marked as from a QR code.
-      const source = ['pamphlet_qr', 'box_qr'].includes(new URLSearchParams(window.location.search).get('source')) ? 'pamphlet_qr' : 'community_page';
+      const source = new URLSearchParams(window.location.search).get('source') === 'pamphlet_qr' ? 'pamphlet_qr' : 'community_page';
       const response = await fetch(`${SB_URL}/functions/v1/submit-community-review`, {
         method: 'POST',
         headers: {

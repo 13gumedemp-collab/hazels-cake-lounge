@@ -18,8 +18,6 @@
     { "source": "/contact-me", "destination": "/contact", "permanent": true },
     { "source": "/index", "destination": "/", "permanent": true },
     { "source": "/review", "destination": "/reviews?source=pamphlet_qr#reviewStage", "permanent": false },
-    { "source": "/cakes", "destination": "/work?source=qr", "permanent": false },
-    { "source": "/thanks", "destination": "/reviews?source=box_qr#reviewStage", "permanent": false },
-    { "source": "/party", "destination": "/work?source=party_qr", "permanent": false }
+    { "source": "/cakes", "destination": "/work?source=qr", "permanent": false }
   ]
 }
