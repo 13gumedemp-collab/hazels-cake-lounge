@@ -1934,3 +1934,20 @@ deprecation notice confirming this. The publish action is a Console-only, human 
 - Tests: `analytics-tabs-test.cjs` 115, `qr-delete-ui-test.cjs` 54.
 - Live: Command Centre `dpl_Bm1n8WobExf3v5KET1HGmQDkYbmh` (commit `ae7ae73`). Rollback:
   `dpl_AC8L6shZSaJBGXoWHS14UM52cTiK`.
+
+### 02/12/2026 One logo, quiet Contact and Occasion Book pages (Claude, approved by the owner)
+
+- The owner's standard logo is the round cake-stand logo (`public/brand/hazels-logo.jpeg`) and
+  nothing else. Link previews on the website and the Command Centre are `hazels-share-logo.jpg`
+  (the old `hazels-share.jpg` addresses now hold the same picture for apps that kept them). The
+  website no longer swaps the tab icon to the gold H in `main.js`; the folded Command Centre menu
+  shows `/icon-192.png` instead of an "H". The unused H files and `icon.svg` are gone from the
+  Command Centre. The website keeps its old H files only so any old link to them still answers.
+  Tab icons, app icons, the intro video and the invoice logo were already the round logo.
+- Contact and the Occasion Book use the `.quiet` one-column layout: a heading, one line, then the
+  enquiry button and three contact rows, or the save-a-date form. Form IDs are unchanged.
+- The account page's left lines are solid, including "Nothing coming up" and saved dates.
+- Tests: `quiet-pages-test.cjs` 64, `sidebar-logo-test.cjs` 11.
+- Live: website `dpl_Bhv4A4fLddm33pE9ufazCnRm8fDp`, Command Centre `dpl_7ifLbn7qYo7chvMdAGnjMc9bJGs7`
+  (commit `1279404`). Rollback: website `dpl_73RCsbwor5HrK6KbUVao5CQ6WqNa`, Command Centre
+  `dpl_Bm1n8WobExf3v5KET1HGmQDkYbmh`.
