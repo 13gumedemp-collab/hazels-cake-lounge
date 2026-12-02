@@ -103,7 +103,7 @@ export default function QrFigures({ range, before, buckets, onDays }: { range: R
         </div>
       </section>
       <div className="an-flow">
-        <Bars title="What they did next" note={`After scanning ${which}`} rows={now.scans ? ACTIONS.map(([key, label]) => ({ label, value: did(now, key) })) : []} share={false} none={none} />
+        <Bars title="What they did next" note={`After scanning ${which}`} rows={now.scans ? ACTIONS.map(([key, label]) => ({ label, value: did(now, key) })) : []} share={false} none={now.scans ? "No enquiries, reviews or saved dates after a scan yet." : none} />
         <Bars title="Pages they opened" note={`After scanning ${which}`} rows={byPage} none={none} />
         {!code && <Bars title="Scans by code" rows={data.now.codes.map((entry) => ({ label: nameOf(entry.source), value: entry.scans }))} none={none} />}
       </div>

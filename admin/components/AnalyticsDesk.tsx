@@ -15,6 +15,9 @@ const money = (value: number) => `R ${whole(value)}`;
 const shortMoney = (value: number) => (value >= 1e6 ? `R ${+(value / 1e6).toFixed(1)}M` : value >= 1e4 ? `R ${+(value / 1e3).toFixed(1)}K` : `R ${whole(value)}`);
 const percent = (value: number | null) => (value === null ? "None yet" : `${Math.round(value)}%`);
 const GRAINS: Record<Grain, string> = { day: "Day", week: "Week", month: "Month" };
+// Each part of Analytics is its own tab, so the page is never one long scroll.
+const PARTS = [["orders", "Orders"], ["website", "Website"], ["qr", "QR codes"], ["money", "Money"], ["customers", "Customers"], ["messages", "Messages"]] as const;
+type Part = (typeof PARTS)[number][0];
 
 export default function AnalyticsDesk({ facts }: { facts: Facts }) {
   const first = useMemo(() => firstDay(facts), [facts]);
@@ -24,6 +27,7 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
   const [occasion, setOccasion] = useState("");
   const [siteDays, setSiteDays] = useState<{ day: string; visitors: number; views: number }[]>([]);
   const [qrDays, setQrDays] = useState<{ day: string; scans: number }[]>([]);
+  const [part, setPart] = useState<Part>("orders");
 
   // The choice is kept in the address, so a refresh or a saved link shows the same thing.
   useEffect(() => {
@@ -33,17 +37,30 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
     if (PERIODS.some((entry) => entry.value === wanted)) setPeriod(wanted as PeriodKey);
     if (isDay(from) && isDay(to)) setCustom({ from, to });
     if (by === "day" || by === "week" || by === "month") setGrain(by);
+    const shown = query.get("part");
+    if (PARTS.some(([id]) => id === shown)) setPart(shown as Part);
   }, []);
-  function remember(next: { period?: PeriodKey; custom?: Range; grain?: Grain | "auto" }) {
-    const use = { period, custom, grain, ...next };
+  function remember(next: { period?: PeriodKey; custom?: Range; grain?: Grain | "auto"; part?: Part }) {
+    const use = { period, custom, grain, part, ...next };
     const query = new URLSearchParams();
     query.set("period", use.period);
     if (use.period === "custom") { query.set("from", use.custom.from); query.set("to", use.custom.to); }
     if (use.grain !== "auto") query.set("by", use.grain);
+    if (use.part !== "orders") query.set("part", use.part);
     window.history.replaceState(null, "", `${window.location.pathname}?${query}`);
     if (next.period) setPeriod(next.period);
     if (next.custom) setCustom(next.custom);
     if (next.grain) setGrain(next.grain);
+    if (next.part) setPart(next.part);
+  }
+  // Arrow keys move between the tabs, as in any set of tabs.
+  function tabKey(event: React.KeyboardEvent<HTMLButtonElement>) {
+    const at = PARTS.findIndex(([id]) => id === part);
+    const to = event.key === "ArrowRight" ? (at + 1) % PARTS.length : event.key === "ArrowLeft" ? (at - 1 + PARTS.length) % PARTS.length : event.key === "Home" ? 0 : event.key === "End" ? PARTS.length - 1 : -1;
+    if (to < 0) return;
+    event.preventDefault();
+    remember({ part: PARTS[to][0] });
+    document.getElementById(`an-tab-${PARTS[to][0]}`)?.focus();
   }
 
   const occasions = useMemo(() => countBy([...facts.orders, ...facts.dates].map((row) => row.occasion).filter(Boolean)).map((row) => row.label), [facts]);
@@ -106,11 +123,12 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
       </div>
       <p className="an-hint" role="status">{prettyDay(range.from)} to {prettyDay(range.to)}{against ? `, compared with ${against}` : ""}{occasion ? `. Orders and saved dates: ${occasion} only.` : ""}</p>
 
-      <nav className="an-jump" aria-label="Parts of this page">{[["orders", "Orders"], ["website", "Website"], ["qr", "QR codes"], ["money", "Money"], ["customers", "Customers"], ["messages", "Messages"]].map(([id, label]) => (
-        <button key={id} type="button" onClick={() => document.getElementById(`an-${id}`)?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}>{label}</button>
-      ))}</nav>
+      <div className="an-jump" role="tablist" aria-label="Parts of Analytics">{PARTS.map(([id, label]) => (
+        <button key={id} id={`an-tab-${id}`} type="button" role="tab" aria-selected={part === id} aria-controls={`an-part-${id}`} tabIndex={part === id ? 0 : -1} onClick={() => remember({ part: id })} onKeyDown={tabKey}>{label}</button>
+      ))}</div>
 
-      <h2 className="an-title" id="an-orders">Orders</h2>
+      <section id="an-part-orders" role="tabpanel" aria-labelledby="an-tab-orders" className="an-part" hidden={part !== "orders"}>
+        <h2 className="sr-only" id="an-orders">Orders</h2>
       <div className="an-tiles">
         <Tile label="New orders" value={whole(now.orders)} change={<Change now={now.orders} before={then?.orders} />} />
         <Tile label="Confirmed" value={whole(now.confirmed)} change={<Change now={now.confirmed} before={then?.confirmed} />} />
@@ -128,13 +146,22 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
         <Bars title="Delivery or collection" rows={collect} none="No orders in this period." />
       </div>
 
-      <h2 className="an-title" id="an-website">Website</h2>
+      </section>
+
+      <section id="an-part-website" role="tabpanel" aria-labelledby="an-tab-website" className="an-part" hidden={part !== "website"}>
+        <h2 className="sr-only" id="an-website">Website</h2>
       <WebsiteFigures range={range} before={before} buckets={buckets} onDays={setSiteDays} />
 
-      <h2 className="an-title" id="an-qr">QR codes</h2>
+      </section>
+
+      <section id="an-part-qr" role="tabpanel" aria-labelledby="an-tab-qr" className="an-part" hidden={part !== "qr"}>
+        <h2 className="sr-only" id="an-qr">QR codes</h2>
       <QrFigures range={range} before={before} buckets={buckets} onDays={setQrDays} />
 
-      <h2 className="an-title" id="an-money">Money</h2>
+      </section>
+
+      <section id="an-part-money" role="tabpanel" aria-labelledby="an-tab-money" className="an-part" hidden={part !== "money"}>
+        <h2 className="sr-only" id="an-money">Money</h2>
       <div className="an-tiles">
         <Tile label="Order value" value={money(now.value)} change={<Change now={now.value} before={then?.value} />} note="Orders placed in this period" />
         <Tile label="Paid" value={money(now.paid)} change={<Change now={now.paid} before={then?.paid} />} note="Towards those orders" />
@@ -159,7 +186,10 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
         <Bars title="Invoice amounts" note="Paid and still to be paid" rows={now.invoices ? [{ label: "Paid", value: now.invoicedPaid }, { label: "Not paid yet", value: now.invoicedOwed - now.invoicedLate }, { label: "Overdue", value: now.invoicedLate }] : []} format={money} none="No invoices in this period." />
       </div>
 
-      <h2 className="an-title" id="an-customers">Customers</h2>
+      </section>
+
+      <section id="an-part-customers" role="tabpanel" aria-labelledby="an-tab-customers" className="an-part" hidden={part !== "customers"}>
+        <h2 className="sr-only" id="an-customers">Customers</h2>
       <div className="an-tiles">
         <Tile label="New customers" value={whole(now.customers)} change={<Change now={now.customers} before={then?.customers} />} />
         <Tile label="All customers" value={whole(now.customersTotal)} note={`By ${prettyDay(range.to)}`} />
@@ -187,7 +217,10 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
         </section>
       </div>
 
-      <h2 className="an-title" id="an-messages">Messages</h2>
+      </section>
+
+      <section id="an-part-messages" role="tabpanel" aria-labelledby="an-tab-messages" className="an-part" hidden={part !== "messages"}>
+        <h2 className="sr-only" id="an-messages">Messages</h2>
       <div className="an-tiles">
         <Tile label="Emails sent" value={whole(now.emails)} change={<Change now={now.emails} before={then?.emails} />} />
         <Tile label="Delivered" value={percent(now.delivered)} change={<Change now={now.delivered} before={then?.delivered} points />} />
@@ -203,6 +236,8 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
       <div className="an-flow">
         <Bars title="What was sent" note="Emails sent in this period" rows={countBy(emailsOut(inRange(facts.sent, range)).map((row) => typeName(row.type))).slice(0, 12)} none="No emails sent in this period." />
       </div>
+
+      </section>
 
       <div className="an-foot">
         <button type="button" className="inv-button inv-button--quiet" onClick={downloadFigures}>Download these figures</button>
