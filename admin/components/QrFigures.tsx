@@ -15,7 +15,7 @@ interface Report { codes: Code[]; days: { day: string; source: string; scans: nu
 // The two printed codes, by the name the website counts them under.
 const CODES: Record<string, { name: string; address: string; leads: string; use: string }> = {
   "Flyer review code": { name: "Review code", address: "hazelscakelounge.co.za/review", leads: "the review form", use: "for after a cake is delivered" },
-  "QR code": { name: "My Work code", address: "hazelscakelounge.co.za/cakes", leads: "My Work", use: "for marketing" },
+  "QR code": { name: "Website code", address: "hazelscakelounge.co.za/cakes", leads: "the home page", use: "for marketing" },
 };
 const ACTIONS: [string, string][] = [["Enquiry form opened", "Opened the enquiry form"], ["Enquiry sent", "Sent an enquiry"], ["Review sent", "Sent a review"], ["Date saved", "Saved a date"], ["Call or WhatsApp requested", "Asked for a call or WhatsApp"]];
 const PAGES: Record<string, string> = {

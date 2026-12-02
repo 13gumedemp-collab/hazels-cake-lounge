@@ -2,7 +2,7 @@
 -- read-only report; no table, column, row or existing function is changed.
 -- The website already counts each code under its own name:
 --   'Flyer review code'  /review -> the review form   (after a cake is delivered)
---   'QR code'            /cakes  -> My Work           (marketing)
+--   'QR code'            /cakes  -> the home page     (marketing)
 
 -- Each printed code: how many scans, how many people, what they did next, by day
 -- and by page. For the Command Centre only. Nothing in it can name anyone.
