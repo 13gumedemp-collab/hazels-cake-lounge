@@ -4,6 +4,7 @@ import { Bars, Change, Tile, whole } from "@/components/AnalyticsParts";
 import BrandDate from "@/components/BrandDate";
 import BrandSelect from "@/components/BrandSelect";
 import LineChart from "@/components/LineChart";
+import QrFigures from "@/components/QrFigures";
 import WebsiteFigures from "@/components/WebsiteFigures";
 import {
   PERIODS, STATUS_LABELS, WEEKDAYS, allowedGrains, bucketsFor, countBy, emailsOut, firstDay, grainFor, inRange, isDay, isProblem, prettyDay,
@@ -22,6 +23,7 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
   const [grain, setGrain] = useState<Grain | "auto">("auto");
   const [occasion, setOccasion] = useState("");
   const [siteDays, setSiteDays] = useState<{ day: string; visitors: number; views: number }[]>([]);
+  const [qrDays, setQrDays] = useState<{ day: string; scans: number }[]>([]);
 
   // The choice is kept in the address, so a refresh or a saved link shows the same thing.
   useEffect(() => {
@@ -79,6 +81,7 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
       ["Emails sent", tally(emails, buckets, (row) => row.day)], ["Emails not delivered", tally(emails.filter(isProblem), buckets, (row) => row.day)],
       ["Messages received", tally(facts.messages.filter((row) => row.inbound), buckets, (row) => row.day)], ["Reviews", tally(facts.reviews, buckets, (row) => row.day)],
       ["Website visitors", tally(siteDays, buckets, (row) => row.day, (row) => row.visitors)], ["Website pages opened", tally(siteDays, buckets, (row) => row.day, (row) => row.views)],
+      ["QR code scans", tally(qrDays, buckets, (row) => row.day, (row) => row.scans)],
     ];
     const text = [line(["From", "To", ...columns.map(([name]) => name)]), ...buckets.map((bucket, index) => line([bucket.from, bucket.to, ...columns.map(([, values]) => +values[index].toFixed(2))]))].join("\r\n");
     const url = URL.createObjectURL(new Blob([`﻿${text}`], { type: "application/octet-stream" }));
@@ -103,7 +106,7 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
       </div>
       <p className="an-hint" role="status">{prettyDay(range.from)} to {prettyDay(range.to)}{against ? `, compared with ${against}` : ""}{occasion ? `. Orders and saved dates: ${occasion} only.` : ""}</p>
 
-      <nav className="an-jump" aria-label="Parts of this page">{[["orders", "Orders"], ["website", "Website"], ["money", "Money"], ["customers", "Customers"], ["messages", "Messages"]].map(([id, label]) => (
+      <nav className="an-jump" aria-label="Parts of this page">{[["orders", "Orders"], ["website", "Website"], ["qr", "QR codes"], ["money", "Money"], ["customers", "Customers"], ["messages", "Messages"]].map(([id, label]) => (
         <button key={id} type="button" onClick={() => document.getElementById(`an-${id}`)?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}>{label}</button>
       ))}</nav>
 
@@ -127,6 +130,9 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
 
       <h2 className="an-title" id="an-website">Website</h2>
       <WebsiteFigures range={range} before={before} buckets={buckets} onDays={setSiteDays} />
+
+      <h2 className="an-title" id="an-qr">QR codes</h2>
+      <QrFigures range={range} before={before} buckets={buckets} onDays={setQrDays} />
 
       <h2 className="an-title" id="an-money">Money</h2>
       <div className="an-tiles">
@@ -160,7 +166,7 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
         <Tile label="Customers who ordered before" value={percent(now.repeat)} change={<Change now={now.repeat} before={then?.repeat} points />} note={`Of ${whole(now.buyers)} who ordered in this period`} />
         <Tile label="Dates saved" value={whole(now.dates)} change={<Change now={now.dates} before={then?.dates} />} note="In the Occasion Book" />
         <Tile label="Account visits" value={whole(now.logins)} change={<Change now={now.logins} before={then?.logins} />} note="One for each customer, each day" />
-        <Tile label="Reviews" value={whole(now.reviews)} change={<Change now={now.reviews} before={then?.reviews} />} note={now.rating === null ? "No ratings in this period" : `${now.rating.toFixed(1)} out of 5. ${whole(now.qrReviews)} from the QR code`} />
+        <Tile label="Reviews" value={whole(now.reviews)} change={<Change now={now.reviews} before={then?.reviews} />} note={now.rating === null ? "No ratings in this period" : `${now.rating.toFixed(1)} out of 5. ${whole(now.qrReviews)} from QR codes`} />
       </div>
       <div className="an-grid">
         <LineChart title="All customers" note="How many there were by each date" buckets={buckets} series={[{ name: "Customers", slot: 1, values: running(facts.customers, buckets, (row) => row.day) }]} format={whole} total={(values) => whole(values[values.length - 1] ?? 0)} />

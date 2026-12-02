@@ -1516,3 +1516,14 @@ html.theme-dark .template-editor__field > span { color: inherit; }
   .pipeline-table__row button { min-height: 44px; padding-inline: 1rem; font-size: 0.85rem; }
 }
 @media (prefers-reduced-motion: reduce) { .bselect__panel, .bselect__caret { animation: none; transition: none; } }
+
+/* QR codes in Analytics: the code name with its printed address underneath. */
+.an-code { display: grid; gap: 0.1rem; text-align: left; }
+.an-code small { color: var(--b-soft); font-size: 0.8rem; overflow-wrap: anywhere; }
+
+/* Invoice rows on phones and tablets: the buttons wrap into tidy rows instead of squeezing. */
+.inv-row .inv-actions .inv-button { white-space: nowrap; }
+@media (max-width: 1179.98px) {
+  .inv-row .inv-actions { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr)); }
+}
+.inv-nowrap { white-space: nowrap; }

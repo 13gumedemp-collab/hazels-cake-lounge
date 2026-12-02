@@ -81,7 +81,7 @@ export default function CommunityReviewModeration({ initialReviews }: { initialR
             <article className="community-review surface-card" key={review.id}>
               <header>
                 <div>
-                  <p className="eyebrow">{review.source === "pamphlet_qr" ? "Pamphlet QR" : "Community page"}</p>
+                  <p className="eyebrow">{review.source === "pamphlet_qr" ? "QR code" : "Community page"}</p>
                   <h2>{review.reviewer_name || review.customer?.full_name || "Guest reviewer"}</h2>
                   <p className="community-review__stars" aria-label={`${review.rating} out of 5`}>{stars(review.rating)}</p>
                 </div>

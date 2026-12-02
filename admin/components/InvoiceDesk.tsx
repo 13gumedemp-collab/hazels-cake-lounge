@@ -7,7 +7,7 @@ import { MoneyInput, QuantityInput } from "@/components/InvoiceFields";
 import InvoicePreview from "@/components/InvoicePreview";
 import InvoiceSetup from "@/components/InvoiceSetup";
 import type { SavedCustomer } from "@/lib/invoiceCustomers";
-import { MAX_ITEMS, formatRand, invoiceTotals, parseInvoice, prettyInvoiceDate, toCents } from "@/lib/invoices";
+import { MAX_ITEMS, formatRand, invoiceNumber, invoiceTotals, parseInvoice, prettyInvoiceDate, toCents } from "@/lib/invoices";
 import type { InvoiceSeller } from "@/lib/invoicePdf";
 import type { InvoiceSettings } from "@/lib/invoiceStore";
 import type { InvoiceTemplate } from "@/lib/invoiceTemplates";
@@ -29,6 +29,9 @@ const PRICE_OPTIONS: BrandOption[] = PRICE_GROUPS.flatMap((group) => group.items
   value: `${entry.item}|${entry.size}`, label: `${entry.item}, ${entry.size}`, hint: formatRand(toCents(entry.price) ?? 0), group: group.title,
 })));
 type Show = "all" | "unpaid" | "paid" | "void";
+const numberOf = (row: { number: string }) => Number(row.number.replace(/\D/g, "")) || 0;
+// Keeps an invoice number or an amount on one line.
+const Num = ({ children }: { children: React.ReactNode }) => <span className="inv-nowrap">{children}</span>;
 const SHOW: { value: Show; label: string }[] = [{ value: "all", label: "All invoices" }, { value: "unpaid", label: "Not paid" }, { value: "paid", label: "Paid" }, { value: "void", label: "Void" }];
 const TABS: { view: View; label: string }[] = [{ view: "new", label: "New invoice" }, { view: "saved", label: "Saved invoices" }, { view: "setup", label: "Set-up" }];
 const NEW_CUSTOMER = "new";
@@ -80,6 +83,9 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
   const [show, setShow] = useState<Show>("all");
   const [search, setSearch] = useState("");
   const [voiding, setVoiding] = useState("");
+  const [deleting, setDeleting] = useState("");
+  // Deleted invoices and the new numbers of those after them, until the list is fetched again.
+  const [shifted, setShifted] = useState<{ base: InvoiceRow[]; removed: string[]; numbers: Record<string, string> }>({ base: [], removed: [], numbers: {} });
   const [listNote, setListNote] = useState("");
   const [template, setTemplate] = useState(blankTemplate);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -281,6 +287,27 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
     finally { setBusy(""); }
   }
 
+  async function deleteInvoice(row: InvoiceRow, later: InvoiceRow[]) {
+    setBusy(`delete-${row.id}`); setListNote("");
+    try {
+      const response = await fetch(`/api/invoices/${row.id}`, { method: "DELETE" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok && response.status !== 404) { setListNote(result.error || "The invoice was not deleted."); return; }
+      // Every invoice after it moves up one number, straight away.
+      const moved = Object.fromEntries(later.map((entry) => [entry.id, invoiceNumber(numberOf(entry) - 1)]));
+      setShifted((current) => {
+        const same = current.base === invoices;
+        return { base: invoices, removed: [...(same ? current.removed : []), row.id], numbers: { ...(same ? current.numbers : {}), ...moved } };
+      });
+      setAdded((rows) => rows.filter((entry) => entry.id !== row.id).map((entry) => (moved[entry.id] ? { ...entry, number: moved[entry.id] } : entry)));
+      if (saved?.id === row.id) setSaved(null);
+      setDeleting("");
+      setListNote(response.ok ? `${row.number} is deleted.${later.length ? ` The invoices after it moved up one number.` : ""}` : "This invoice was already deleted.");
+      router.refresh();
+    } catch { setListNote("The invoice was not deleted. Check your connection and try again."); }
+    finally { setBusy(""); }
+  }
+
   async function markPaid(row: InvoiceRow, paid: boolean) {
     setBusy(`paid-${row.id}`); setListNote("");
     try {
@@ -308,8 +335,11 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
   const problemLine = problem && <p id="invoice-problem" role="alert" className="inv-problem">{problem.text}</p>;
   const typing = customer === NEW_CUSTOMER || editCustomer;
   const term = search.trim().toLowerCase();
+  const local = shifted.base === invoices ? shifted : { removed: [] as string[], numbers: {} as Record<string, string> };
   const list = [...added.filter((row) => !invoices.some((entry) => entry.id === row.id)), ...invoices]
-    .map((row) => ({ ...row, ...(payments[row.id] ?? {}), ...(voided.includes(row.id) ? { status: "void" as const } : {}) }));
+    .filter((row) => !local.removed.includes(row.id))
+    .map((row) => ({ ...row, ...(local.numbers[row.id] ? { number: local.numbers[row.id] } : {}), ...(payments[row.id] ?? {}), ...(voided.includes(row.id) ? { status: "void" as const } : {}) }));
+  const after = (row: InvoiceRow) => list.filter((entry) => numberOf(entry) > numberOf(row)).sort((a, b) => numberOf(a) - numberOf(b));
   const kind = (row: InvoiceRow): Show => (row.status === "void" ? "void" : row.balance_cents ? "unpaid" : "paid");
   const shown = list.filter((row) => (show === "all" || kind(row) === show) && (!term || `${row.number} ${row.bill_to_name}`.toLowerCase().includes(term)));
   const owing = list.filter((row) => kind(row) === "unpaid");
@@ -390,7 +420,8 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
                       {kind(row) === "paid" && <button type="button" className="inv-button inv-button--quiet" aria-label={`${row.number} is not paid`} disabled={busy === `paid-${row.id}`} onClick={() => markPaid(row, false)}>Not paid</button>}
                       <button type="button" className="inv-button inv-button--quiet" aria-label={`Download ${row.number}`} disabled={busy === `pdf-${row.id}`} onClick={async () => { setBusy(`pdf-${row.id}`); setListNote(await downloadInvoice(row.id, row.number)); setBusy(""); }}>Download</button>
                       <button type="button" className="inv-button inv-button--quiet" aria-label={`Copy ${row.number}`} disabled={busy === `copy-${row.id}`} onClick={() => copyInvoice(row)}>Copy</button>
-                      {row.status === "issued" && <button type="button" className="inv-button inv-button--quiet" aria-label={`Void ${row.number}`} onClick={() => { setPaying(""); setVoiding(voiding === row.id ? "" : row.id); }}>Void</button>}
+                      {row.status === "issued" && <button type="button" className="inv-button inv-button--quiet" aria-label={`Void ${row.number}`} onClick={() => { setPaying(""); setDeleting(""); setVoiding(voiding === row.id ? "" : row.id); }}>Void</button>}
+                      <button type="button" className="inv-button inv-button--quiet" aria-label={`Delete ${row.number}`} onClick={() => { setPaying(""); setVoiding(""); setDeleting(deleting === row.id ? "" : row.id); }}>Delete</button>
                     </div>
                     {paying === row.id && (
                       <div role="group" aria-label={`Mark ${row.number} as paid`} className="inv-confirm">
@@ -410,6 +441,23 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
                         </div>
                       </div>
                     )}
+                    {deleting === row.id && (() => {
+                      const later = after(row), paidSoFar = row.status === "issued" ? row.total_cents - row.balance_cents : 0;
+                      return (
+                        <div role="group" aria-label={`Delete ${row.number}?`} className="inv-confirm">
+                          <p>
+                            Delete <Num>{row.number}</Num>? It is removed for good and no longer counts in Analytics{paidSoFar > 0 ? <>, nor does the <Num>{formatRand(paidSoFar)}</Num> paid on it</> : ""}.
+                            {later.length === 1 && <> <Num>{later[0].number}</Num> becomes <Num>{row.number}</Num>. Copies already downloaded keep their old number.</>}
+                            {later.length > 1 && <> <Num>{later[0].number}</Num> to <Num>{later[later.length - 1].number}</Num> become <Num>{row.number}</Num> to <Num>{invoiceNumber(numberOf(later[later.length - 1]) - 1)}</Num>. Copies already downloaded keep their old number.</>}
+                            {" "}This cannot be undone.
+                          </p>
+                          <div className="inv-actions">
+                            <button type="button" className="inv-button" disabled={busy === `delete-${row.id}`} onClick={() => deleteInvoice(row, later)}>{busy === `delete-${row.id}` ? "Deleting..." : "Yes, delete it"}</button>
+                            <button type="button" className="inv-button inv-button--quiet" onClick={() => setDeleting("")}>Keep it</button>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </li>
                 ))}
               </ul>

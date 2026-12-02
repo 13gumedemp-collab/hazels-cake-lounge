@@ -40,6 +40,8 @@ function source() {
   const from = (ask.get('source') || ask.get('utm_source') || '').toLowerCase();
   if (from === 'pamphlet_qr') return 'Flyer review code';
   if (from === 'qr') return 'QR code';
+  if (from === 'box_qr') return 'Cake box sticker';
+  if (from === 'party_qr') return 'Party table card';
   let host = '';
   try { host = document.referrer ? new URL(document.referrer).hostname.toLowerCase() : ''; } catch { /* odd address */ }
   const text = `${from} ${host}`;
