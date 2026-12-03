@@ -1951,3 +1951,5 @@ deprecation notice confirming this. The publish action is a Console-only, human 
 - Live: website `dpl_Bhv4A4fLddm33pE9ufazCnRm8fDp`, Command Centre `dpl_7ifLbn7qYo7chvMdAGnjMc9bJGs7`
   (commit `1279404`). Rollback: website `dpl_73RCsbwor5HrK6KbUVao5CQ6WqNa`, Command Centre
   `dpl_Bm1n8WobExf3v5KET1HGmQDkYbmh`.
+
+- 03/12/2026: My Story was missing from the top menu on the account and save-a-date pages; every page now has the same menu. Live: website `dpl_9JZiRnWFje2U6Nf8Z7qWEFHiVWCd` (commit `7faea48`). Rollback: `dpl_Bhv4A4fLddm33pE9ufazCnRm8fDp`.
