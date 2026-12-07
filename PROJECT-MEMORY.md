@@ -1953,3 +1953,5 @@ deprecation notice confirming this. The publish action is a Console-only, human 
   `dpl_Bm1n8WobExf3v5KET1HGmQDkYbmh`.
 
 - 03/12/2026: My Story was missing from the top menu on the account and save-a-date pages; every page now has the same menu. Live: website `dpl_9JZiRnWFje2U6Nf8Z7qWEFHiVWCd` (commit `7faea48`). Rollback: `dpl_Bhv4A4fLddm33pE9ufazCnRm8fDp`.
+
+- 08/12/2026 Search: the sitemap dates are now 2026-12-08 and the home page business details carry the round logo and the public email (commit `bdbc3bf`, website `dpl_8AN2HD9KfBo2SFaLroiAimowg5qo`, rollback `dpl_9JZiRnWFje2U6Nf8Z7qWEFHiVWCd`). Search Console: the www property is verified in the owner's Chrome; `sitemap.xml` was submitted for the first time (it shows "Couldn't fetch" until Google reads it; the file is valid and served as XML) and the home page, already indexed, was sent for a fresh crawl. Next: a Google Business Profile as a service-area business with no public address; Hazel works remotely.
