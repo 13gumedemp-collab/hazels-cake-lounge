@@ -66,6 +66,13 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
   const [customer, setCustomer] = useState(startOrder ? customerFor(startOrder) : "");
   const [editCustomer, setEditCustomer] = useState(false);
   const [remember, setRemember] = useState(true);
+  // A new customer is saved as soon as there is a name, then kept up to date while
+  // their details are typed, so nobody is lost if the invoice is never finished.
+  const [autoSave, setAutoSave] = useState<{ state: "idle" | "waiting" | "saving" | "saved" | "problem"; text: string }>({ state: "idle", text: "" });
+  const autoId = useRef("");
+  const autoSent = useRef("");
+  const autoRound = useRef(0);
+  const autoChain = useRef<Promise<void>>(Promise.resolve());
   const [nextKey, setNextKey] = useState(2);
   const [pickDate, setPickDate] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -133,7 +140,11 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
     setProblem(null);
     setFormNote(room.length < added.length ? `An invoice can have up to ${MAX_ITEMS} items, so some were left out.` : "");
   }
+  function stopAutoSave() {
+    autoRound.current += 1; autoId.current = ""; autoSent.current = ""; setAutoSave({ state: "idle", text: "" });
+  }
   function clearForm() {
+    stopAutoSave();
     setForm(blankForm()); setItems([blankItem(nextKey)]); setNextKey(nextKey + 1); setCustomer(""); setEditCustomer(false); setRemember(true);
     setRequestId(""); setPickDate(false); setMoreOpen(false); setProblem(null); setFormNote(""); setTemplate(blankTemplate);
   }
@@ -149,6 +160,9 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
   function chooseCustomer(value: string) {
     const [kind, id] = value.split(":");
     const person = kind === "site" ? customers.find((entry) => entry.id === id) : kind === "saved" ? savedCustomers.find((entry) => entry.id === id) : undefined;
+    // Someone just added stays saved with what was typed; choosing anyone else stops saving as you type.
+    if (autoId.current && value === `saved:${autoId.current}`) { setCustomer(value); setEditCustomer(false); setProblem(null); return; }
+    stopAutoSave();
     setCustomer(value); setEditCustomer(false); setRemember(true); setProblem(null);
     setForm((current) => ({ ...current, bill_to_name: person?.name ?? "", bill_to_email: person?.email ?? "", bill_to_phone: person?.phone ?? "", bill_to_address: "" }));
     if (value === NEW_CUSTOMER) window.setTimeout(() => document.querySelector<HTMLElement>('[data-field="bill_to_name"]')?.focus(), 0);
@@ -185,6 +199,42 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
     } catch { setListNote("The invoice could not be copied. Check your connection and try again."); }
     finally { setBusy(""); }
   }
+
+  const autoSaving = customer === NEW_CUSTOMER || (Boolean(autoId.current) && customer === `saved:${autoId.current}`);
+  useEffect(() => {
+    if (!autoSaving) return;
+    const details = { name: form.bill_to_name.replace(/\s+/g, " ").trim(), phone: form.bill_to_phone.trim(), email: form.bill_to_email.trim().toLowerCase() };
+    if (!details.name) { if (!autoId.current) setAutoSave({ state: "idle", text: "" }); return; }
+    // A half-typed email waits until it looks like an email, rather than showing an error mid-word.
+    if (details.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(details.email)) { setAutoSave({ state: "waiting", text: "" }); return; }
+    const key = JSON.stringify(details);
+    if (key === autoSent.current) { setAutoSave({ state: "saved", text: "" }); return; }
+    const round = autoRound.current;
+    const timer = window.setTimeout(() => {
+      // One save at a time, so typing quickly can never make the same person twice.
+      autoChain.current = autoChain.current.then(async () => {
+        if (round !== autoRound.current || key === autoSent.current) return;
+        setAutoSave({ state: "saving", text: "" });
+        try {
+          const response = await fetch("/api/invoices/customers", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: autoId.current || undefined, ...details }),
+          });
+          const result = await response.json().catch(() => ({}));
+          if (round !== autoRound.current) return;
+          if (!response.ok || !result.id) { setAutoSave({ state: "problem", text: result.error || "This customer is not saved yet. Please try again." }); return; }
+          const first = !autoId.current;
+          autoId.current = result.id; autoSent.current = key;
+          setAutoSave({ state: "saved", text: "" });
+          if (first) { setCustomer(`saved:${result.id}`); setEditCustomer(true); }
+          router.refresh();
+        } catch {
+          if (round === autoRound.current) setAutoSave({ state: "problem", text: "This customer is not saved yet. Check your connection." });
+        }
+      });
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [autoSaving, form.bill_to_name, form.bill_to_phone, form.bill_to_email]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const raw = { ...form, items: items.map(({ description, quantity, unit_price }) => ({ description, quantity, unit_price })) };
   const parsed = parseInvoice(raw, vatRate);
@@ -482,6 +532,8 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
                   <BrandSelect label="Customer" placeholder="Choose a customer" searchable field={typing ? undefined : "bill_to_name"} invalid={problem?.field === "bill_to_name" && !typing} value={customer} onChange={chooseCustomer} options={[
                     { value: NEW_CUSTOMER, label: "+ New customer" },
                     ...(customer === "order" ? [{ value: "order", label: form.bill_to_name, hint: form.bill_to_email || form.bill_to_phone }] : []),
+                    // Just added: shown at once, before the saved list is fetched again.
+                    ...(autoId.current && !savedCustomers.some((entry) => entry.id === autoId.current) ? [{ value: `saved:${autoId.current}`, label: form.bill_to_name || "New customer", hint: [form.bill_to_phone, form.bill_to_email].filter(Boolean).join(" · "), group: "Saved customers" }] : []),
                     ...savedCustomers.map((entry) => ({ value: `saved:${entry.id}`, label: entry.name, hint: [entry.phone, entry.email].filter(Boolean).join(" · "), group: "Saved customers" })),
                     ...customers.map((entry) => ({ value: `site:${entry.id}`, label: entry.name, hint: [entry.phone, entry.email].filter(Boolean).join(" · "), group: "Website customers" })),
                   ]} />
@@ -494,7 +546,15 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
                     <label className="inv-field"><span>Phone (optional)</span><input {...bad("bill_to_phone")} type="tel" maxLength={40} value={form.bill_to_phone} onChange={(event) => set("bill_to_phone", event.target.value)} autoComplete="off" /></label>
                     <label className="inv-field"><span>Email (optional)</span><input {...bad("bill_to_email")} type="email" inputMode="email" autoCapitalize="none" maxLength={200} value={form.bill_to_email} onChange={(event) => set("bill_to_email", event.target.value)} autoComplete="off" /></label>
                   </div>
-                  {customer === NEW_CUSTOMER || customer.startsWith("saved:")
+                  {autoSaving
+                    ? <p className={`inv-autosave is-${autoSave.state}`} role="status">{{
+                        idle: "Saved to your customers as soon as you type a name.",
+                        waiting: autoId.current ? "Saved. Finish the email address and it is saved too." : "Finish the email address and the customer is saved.",
+                        saving: "Saving...",
+                        saved: "Saved to your customers.",
+                        problem: autoSave.text,
+                      }[autoSave.state]}</p>
+                    : customer.startsWith("saved:")
                     ? <label className="inv-check"><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} /> <span>{customer === NEW_CUSTOMER ? "Save this customer for next time" : "Update their saved details"}</span></label>
                     : <p className="inv-hint">This changes the invoice only, not their website account.</p>}
                 </>

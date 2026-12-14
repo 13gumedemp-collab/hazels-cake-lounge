@@ -101,7 +101,7 @@ export default function InvoiceSetup({ settings, templates, customers, onUseTemp
       </details>
       <details className="surface-card inv-card inv-more">
         <summary>Saved customers ({customers.length})</summary>
-        {customers.length === 0 ? <p className="inv-hint">None yet. New customers are saved when you make their invoice.</p> : <ul className="inv-list">{customers.map((entry) => row(entry.id, entry.name, [entry.phone, entry.email].filter(Boolean).join(" · "), `/api/invoices/customers/${entry.id}`, "Remove these saved details? Their invoices stay.", "Customer removed."))}</ul>}
+        {customers.length === 0 ? <p className="inv-hint">None yet. A new customer is saved as soon as you type their name on a new invoice.</p> : <ul className="inv-list">{customers.map((entry) => row(entry.id, entry.name, [entry.phone, entry.email].filter(Boolean).join(" · "), `/api/invoices/customers/${entry.id}`, "Remove these saved details? Their invoices stay.", "Customer removed."))}</ul>}
       </details>
     </>
   );
