@@ -20,17 +20,19 @@ async function readAll(sb: SupabaseClient, table: string, columns: string, order
 
 async function readFacts(): Promise<Facts> {
   const sb = supabaseAdmin();
-  const [orders, customers, dates, invoices, sent, messages, reviews, logins, whatsapps, calls] = await Promise.all([
+  const [orders, customers, dates, invoices, sent, messages, reviews, logins, whatsapps, calls, expenses] = await Promise.all([
     readAll(sb, "orders", "id, customer_id, cake_flavour, status, created_at, completed_at, occasion_date, delivery_or_collection, total_amount_zar, amount_paid_zar, member:circle_members ( occasion_type )", "id"),
     readAll(sb, "customers", "id, created_at, email_consent, whatsapp_consent, auth_user_id", "id"),
     readAll(sb, "circle_members", "id, created_at, occasion_type, recurring_yearly", "id"),
-    readAll(sb, "invoices", "id, issue_date, due_date, status, total_cents, amount_paid_cents, paid_before_cents, paid_on", "id"),
+    readAll(sb, "invoices", "id, order_id, issue_date, due_date, status, total_cents, amount_paid_cents, paid_before_cents, paid_on", "id"),
     readAll(sb, "reminder_log", "id, sent_at, reminder_type, status, channel", "id"),
     readAll(sb, "email_messages", "id, created_at, direction", "id"),
     readAll(sb, "community_reviews", "id, created_at, rating, source, status", "id"),
     readAll(sb, "customer_login_activity", "customer_id, login_date", "login_date"),
     readAll(sb, "whatsapp_reminders_due", "id, completed_at", "id"),
     readAll(sb, "phone_call_reminders_due", "id, completed_at", "id"),
+    // Expenses are new: if they cannot be read, the rest of Analytics still shows.
+    readAll(sb, "expenses", "id, spent_on, amount_cents, category", "id").catch(() => []),
   ]);
   const flavour = (value: string | null) => (value ?? "").trim().replace(/\s+/g, " ").slice(0, 80);
   return {
@@ -44,12 +46,13 @@ async function readFacts(): Promise<Facts> {
     dates: dates.map((row) => ({ day: sastDay(row.created_at), occasion: row.occasion_type ?? "", yearly: Boolean(row.recurring_yearly) })),
     invoices: invoices.map((row) => {
       const paid = Number(row.amount_paid_cents || 0), first = row.paid_before_cents == null ? paid : Number(row.paid_before_cents);
-      return { day: row.issue_date ?? "", status: row.status, total: Number(row.total_cents || 0), paid, first, later: paid - first, paidOn: row.paid_on ?? "", due: row.due_date ?? "" };
+      return { day: row.issue_date ?? "", status: row.status, total: Number(row.total_cents || 0), paid, first, later: paid - first, paidOn: row.paid_on ?? "", due: row.due_date ?? "", forOrder: Boolean(row.order_id) };
     }),
     sent: sent.map((row) => ({ day: sastDay(row.sent_at), type: row.reminder_type ?? "", status: row.status ?? "", channel: row.channel ?? "" })),
     messages: messages.map((row) => ({ day: sastDay(row.created_at), inbound: row.direction === "inbound" })),
     reviews: reviews.filter((row) => row.status !== "rejected").map((row) => ({ day: sastDay(row.created_at), rating: Number(row.rating), qr: row.source === "pamphlet_qr" })),
     logins: logins.map((row) => ({ day: row.login_date ?? "" })),
+    expenses: expenses.map((row) => ({ day: String(row.spent_on ?? "").slice(0, 10), cents: Number(row.amount_cents || 0), category: row.category ?? "other" })),
     tasks: [...whatsapps.map((row) => ({ day: sastDay(row.completed_at), kind: "whatsapp" as const })), ...calls.map((row) => ({ day: sastDay(row.completed_at), kind: "call" as const }))],
   };
 }

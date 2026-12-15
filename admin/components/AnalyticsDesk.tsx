@@ -10,13 +10,14 @@ import {
   PERIODS, STATUS_LABELS, WEEKDAYS, allowedGrains, bucketsFor, countBy, emailsOut, firstDay, grainFor, inRange, isDay, isProblem, prettyDay,
   previousRange, rangeFor, running, shift, summary, tally, typeName, weekdayOf, type Facts, type Grain, type PeriodKey, type Range,
 } from "@/lib/analytics";
+import { CATEGORIES } from "@/lib/costing";
 
 const money = (value: number) => `R ${whole(value)}`;
 const shortMoney = (value: number) => (value >= 1e6 ? `R ${+(value / 1e6).toFixed(1)}M` : value >= 1e4 ? `R ${+(value / 1e3).toFixed(1)}K` : `R ${whole(value)}`);
 const percent = (value: number | null) => (value === null ? "None yet" : `${Math.round(value)}%`);
 const GRAINS: Record<Grain, string> = { day: "Day", week: "Week", month: "Month" };
 // Each part of Analytics is its own tab, so the page is never one long scroll.
-const PARTS = [["orders", "Orders"], ["website", "Website"], ["qr", "QR codes"], ["money", "Money"], ["customers", "Customers"], ["messages", "Messages"]] as const;
+const PARTS = [["orders", "Orders"], ["website", "Website"], ["qr", "QR codes"], ["money", "Money"], ["expenses", "Expenses"], ["customers", "Customers"], ["messages", "Messages"]] as const;
 type Part = (typeof PARTS)[number][0];
 
 export default function AnalyticsDesk({ facts }: { facts: Facts }) {
@@ -81,6 +82,22 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
   const billed = facts.invoices.filter((row) => row.status !== "void");
   const atOnce = tally(billed, buckets, (row) => row.day, (row) => row.first / 100), after = tally(billed, buckets, (row) => row.paidOn, (row) => row.later / 100);
   const received = atOnce.map((value, index) => value + after[index]);
+  // Expenses: what was spent, the money that came in, and what is left. Money in is
+  // paid towards orders placed in the period, plus invoices that are not for an order,
+  // so a payment is never counted twice.
+  const spending = facts.expenses ?? [];
+  const paidOrders = facts.orders.filter((row) => row.status !== "cancelled" && row.paid > 0);
+  const outside = billed.filter((row) => !row.forOrder);
+  const inside = (day: string, span: { from: string; to: string }) => Boolean(day) && day >= span.from && day <= span.to;
+  const moneyIn = (span: { from: string; to: string }) => paidOrders.filter((row) => inside(row.day, span)).reduce((sum, row) => sum + row.paid, 0)
+    + outside.reduce((sum, row) => sum + (inside(row.day, span) ? row.first : 0) + (inside(row.paidOn, span) ? row.later : 0), 0) / 100;
+  const spentIn = (span: { from: string; to: string }) => spending.filter((row) => inside(row.day, span)).reduce((sum, row) => sum + row.cents, 0) / 100;
+  const spentNow = spentIn(range), inNow = moneyIn(range), spentThen = before ? spentIn(before) : null, inThen = before ? moneyIn(before) : null;
+  const spentBy = CATEGORIES.map((entry) => ({ label: entry.label, value: spending.filter((row) => row.category === entry.value && inside(row.day, range)).reduce((sum, row) => sum + row.cents, 0) / 100 })).filter((row) => row.value > 0).sort((a, b) => b.value - a.value);
+  const inOrders = tally(paidOrders, buckets, (row) => row.day, (row) => row.paid);
+  const inFirst = tally(outside, buckets, (row) => row.day, (row) => row.first / 100), inLater = tally(outside, buckets, (row) => row.paidOn, (row) => row.later / 100);
+  const inLine = inOrders.map((value, index) => value + inFirst[index] + inLater[index]);
+  const spentLine = tally(spending, buckets, (row) => row.day, (row) => row.cents / 100);
   const upcoming = scoped.orders.filter((row) => row.event >= facts.today && row.status !== "cancelled" && row.status !== "completed");
   const collect = countBy(orders.map((row) => (/deliver/i.test(row.collect) ? "Delivery" : /collect/i.test(row.collect) ? "Collection" : "Not chosen yet")));
   const days = WEEKDAYS.map((label) => ({ label, value: orders.filter((row) => row.event && weekdayOf(row.event) === label).length }));
@@ -99,6 +116,7 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
       ["Messages received", tally(facts.messages.filter((row) => row.inbound), buckets, (row) => row.day)], ["Reviews", tally(facts.reviews, buckets, (row) => row.day)],
       ["Website visitors", tally(siteDays, buckets, (row) => row.day, (row) => row.visitors)], ["Website pages opened", tally(siteDays, buckets, (row) => row.day, (row) => row.views)],
       ["QR code scans", tally(qrDays, buckets, (row) => row.day, (row) => row.scans)],
+      ["Expenses (R)", spentLine],
     ];
     const text = [line(["From", "To", ...columns.map(([name]) => name)]), ...buckets.map((bucket, index) => line([bucket.from, bucket.to, ...columns.map(([, values]) => +values[index].toFixed(2))]))].join("\r\n");
     const url = URL.createObjectURL(new Blob([`﻿${text}`], { type: "application/octet-stream" }));
@@ -186,6 +204,21 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
         <Bars title="Invoice amounts" note="Paid and still to be paid" rows={now.invoices ? [{ label: "Paid", value: now.invoicedPaid }, { label: "Not paid yet", value: now.invoicedOwed - now.invoicedLate }, { label: "Overdue", value: now.invoicedLate }] : []} format={money} none="No invoices in this period." />
       </div>
 
+      </section>
+
+      <section id="an-part-expenses" role="tabpanel" aria-labelledby="an-tab-expenses" className="an-part" hidden={part !== "expenses"}>
+        <h2 className="sr-only" id="an-expenses">Expenses</h2>
+      <div className="an-tiles">
+        <Tile label="Spent" value={money(spentNow)} change={<Change now={spentNow} before={spentThen} lessIsBetter />} />
+        <Tile label="Money in" value={money(inNow)} change={<Change now={inNow} before={inThen} />} note="Paid towards orders and invoices" />
+        <Tile label="What is left" value={money(inNow - spentNow)} change={<Change now={inNow - spentNow} before={inThen === null || spentThen === null ? null : inThen - spentThen} />} note="Money in, less what was spent" />
+        <Tile label="Biggest cost" value={spentBy[0] ? money(spentBy[0].value) : "None yet"} note={spentBy[0]?.label} />
+      </div>
+      <LineChart title="Money in and spent" buckets={buckets} series={[{ name: "Money in", slot: 1, values: inLine }, { name: "Spent", slot: 2, values: spentLine }]} format={money} axis={shortMoney} />
+      <div className="an-flow">
+        <Bars title="What the money was spent on" rows={spentBy} format={money} none="No expenses in this period. Add them on the Expenses page." />
+      </div>
+      <p className="an-hint">Add what you spend on the Expenses page. Money in is what was paid towards orders placed in this period, plus invoices that are not for an order, so nothing is counted twice.</p>
       </section>
 
       <section id="an-part-customers" role="tabpanel" aria-labelledby="an-tab-customers" className="an-part" hidden={part !== "customers"}>

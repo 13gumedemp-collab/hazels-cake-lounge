@@ -8,7 +8,7 @@ export interface OrderFact {
 export interface CustomerFact { day: string; id: string; email: boolean; whatsapp: boolean; account: boolean }
 export interface DateFact { day: string; occasion: string; yearly: boolean }
 // first: paid when it was made. later: the rest, on the day it was marked as paid.
-export interface InvoiceFact { day: string; status: string; total: number; paid: number; first: number; later: number; paidOn: string; due: string }
+export interface InvoiceFact { day: string; status: string; total: number; paid: number; first: number; later: number; paidOn: string; due: string; forOrder?: boolean }
 export interface SentFact { day: string; type: string; status: string; channel: string }
 export interface MessageFact { day: string; inbound: boolean }
 export interface ReviewFact { day: string; rating: number; qr: boolean }
@@ -16,8 +16,9 @@ export interface LoginFact { day: string }
 export interface TaskFact { day: string; kind: "whatsapp" | "call" }
 export interface Facts {
   today: string; orders: OrderFact[]; customers: CustomerFact[]; dates: DateFact[]; invoices: InvoiceFact[];
-  sent: SentFact[]; messages: MessageFact[]; reviews: ReviewFact[]; logins: LoginFact[]; tasks: TaskFact[];
+  sent: SentFact[]; messages: MessageFact[]; reviews: ReviewFact[]; logins: LoginFact[]; tasks: TaskFact[]; expenses: ExpenseFact[];
 }
+export interface ExpenseFact { day: string; cents: number; category: string }
 
 const DAY = 864e5;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
