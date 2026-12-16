@@ -17,7 +17,10 @@ export interface TaskFact { day: string; kind: "whatsapp" | "call" }
 export interface Facts {
   today: string; orders: OrderFact[]; customers: CustomerFact[]; dates: DateFact[]; invoices: InvoiceFact[];
   sent: SentFact[]; messages: MessageFact[]; reviews: ReviewFact[]; logins: LoginFact[]; tasks: TaskFact[]; expenses: ExpenseFact[];
+  people?: PersonFact[];
 }
+/** Paid and still owed on invoices, by customer name, as of today (amounts in cents). */
+export interface PersonFact { name: string; invoices: number; paid: number; owed: number }
 export interface ExpenseFact { day: string; cents: number; category: string }
 
 const DAY = 864e5;

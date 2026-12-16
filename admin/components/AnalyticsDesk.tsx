@@ -248,6 +248,20 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
             ))}
           </ul>
         </section>
+        <section className="surface-card an-card">
+          <header className="an-card__head"><div><h3>Paid and still owed</h3><p>Invoices by customer, as of today</p></div></header>
+          {(facts.people ?? []).length === 0 ? <p className="an-hint">No invoices yet.</p> : (
+            <ul className="an-bars">
+              {(facts.people ?? []).slice(0, 8).map((row, index) => (
+                <li key={`${row.name}-${index}`}>
+                  <p><span>{row.name}</span><strong>{money(row.paid / 100)} paid<small>{row.owed > 0 ? `${money(row.owed / 100)} still owed` : "Nothing owed"}</small></strong></p>
+                  <i aria-hidden="true">{row.paid > 0 && <b style={{ width: `${(row.paid / (row.paid + row.owed)) * 100}%` }} />}</i>
+                </li>
+              ))}
+            </ul>
+          )}
+          {(facts.people ?? []).length > 8 && <p className="an-hint">Showing the 8 who owe the most. See everyone on the Customer Wall.</p>}
+        </section>
       </div>
 
       </section>

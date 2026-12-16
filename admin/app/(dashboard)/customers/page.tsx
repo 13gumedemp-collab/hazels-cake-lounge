@@ -1,17 +1,25 @@
 import CustomerWall, { CustomerSummary } from "@/components/CustomerWall";
+import { invoicePeople, type BilledRow } from "@/lib/customerMoney";
+import { CUSTOMER_PREFIX, readCustomers } from "@/lib/invoiceCustomers";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 
 export const dynamic = "force-dynamic";
 
 export default async function CustomersPage() {
-  const { data } = await supabaseAdmin()
+  const sb = supabaseAdmin();
+  const [{ data }, savedRows, billed] = await Promise.all([sb
     .from("customers")
     .select(`
       id, full_name, email, whatsapp_number, city, province, email_consent, whatsapp_consent, created_at,
       circle_members ( id ),
       orders ( id, status, cake_flavour )
     `)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false }),
+    // Saved invoice customers and invoices: if either cannot be read, the wall still shows.
+    sb.from("app_settings").select("key, value").like("key", `${CUSTOMER_PREFIX}%`).then(({ data: rows }) => rows || [], () => []),
+    sb.from("invoices").select("bill_to_name, bill_to_email, bill_to_phone, total_cents, amount_paid_cents, status").neq("status", "void").limit(5000).then(({ data: rows }) => (rows || []) as BilledRow[], () => [] as BilledRow[]),
+  ]);
+  const { byWebsite, others } = invoicePeople((data || []) as any[], readCustomers(savedRows as any[]), billed);
 
   const customers: CustomerSummary[] = (data || []).map((row: any) => {
     const orders = row.orders || [];
@@ -36,8 +44,18 @@ export default async function CustomersPage() {
       order_count: orders.length,
       active_order_count: orders.filter((order: any) => order.status !== "completed").length,
       favourite_flavour: favouriteFlavour,
+      kind: "website",
+      phone: row.whatsapp_number || "",
+      ...(byWebsite.get(row.id) || { invoices: 0, paid_cents: 0, owed_cents: 0 }),
     };
   });
+  for (const person of others) {
+    customers.push({
+      id: person.key, full_name: person.name, email: person.email, whatsapp_number: null, city: null, province: null,
+      email_consent: false, whatsapp_consent: false, created_at: "", circle_count: 0, order_count: 0, active_order_count: 0,
+      favourite_flavour: null, kind: "invoice", phone: person.phone, invoices: person.invoices, paid_cents: person.paid_cents, owed_cents: person.owed_cents,
+    });
+  }
 
   return (
     <div className="admin-page max-w-7xl mx-auto">

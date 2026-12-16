@@ -7,7 +7,7 @@ import { MoneyInput, QuantityInput } from "@/components/InvoiceFields";
 import InvoicePreview from "@/components/InvoicePreview";
 import InvoiceSetup from "@/components/InvoiceSetup";
 import type { SavedCustomer } from "@/lib/invoiceCustomers";
-import { MAX_ITEMS, formatRand, invoiceNumber, invoiceTotals, parseInvoice, prettyInvoiceDate, toCents } from "@/lib/invoices";
+import { MAX_ITEMS, formatRand, invoiceNumber, invoiceTotals, parseInvoice, prettyInvoiceDate, toCents, type InvoiceInput, type InvoiceTotals } from "@/lib/invoices";
 import type { InvoiceSeller } from "@/lib/invoicePdf";
 import type { InvoiceSettings } from "@/lib/invoiceStore";
 import type { InvoiceTemplate } from "@/lib/invoiceTemplates";
@@ -17,6 +17,8 @@ import { saveFile } from "@/lib/saveFile";
 export interface InvoiceRow {
   id: string; number: string; status: "issued" | "void"; bill_to_name: string; issue_date: string; total_cents: number; balance_cents: number; due_date: string; paid_on: string;
 }
+// A saved invoice as the preview shows it.
+interface SavedView { number: string; status: "issued" | "void"; seller: InvoiceSeller; vat_rate: number; value: InvoiceInput; totals: InvoiceTotals }
 export interface InvoiceOrder {
   id: string; customer_id: string; customer_name: string; customer_email: string; customer_phone: string; delivery_address: string;
   occasion_date: string | null; title: string; total: string; paid: string;
@@ -94,17 +96,27 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
   // Deleted invoices and the new numbers of those after them, until the list is fetched again.
   const [shifted, setShifted] = useState<{ base: InvoiceRow[]; removed: string[]; numbers: Record<string, string> }>({ base: [], removed: [], numbers: {} });
   const [listNote, setListNote] = useState("");
+  // The invoice open in the preview, and its details (read each time it opens).
+  const [viewing, setViewing] = useState("");
+  const [viewData, setViewData] = useState<{ id: string; data?: SavedView; error?: string } | null>(null);
+  const [viewRound, setViewRound] = useState(0);
+  const pushedView = useRef(false);
   const [template, setTemplate] = useState(blankTemplate);
   const heading = useRef<HTMLHeadingElement>(null);
 
   // Back on the phone moves preview > form, or between tabs, and never loses
   // what was typed.
   useEffect(() => {
-    const read = (): View => { const hash = window.location.hash.slice(1); return hash === "preview" || hash === "saved" || hash === "setup" ? hash : "new"; };
+    const read = (): View => { const hash = window.location.hash.slice(1); return hash === "preview" || hash === "saved" || hash === "setup" ? hash : hash.startsWith("invoice-") ? "saved" : "new"; };
     const first = read();
     window.history.replaceState(null, "", window.location.pathname + (first === "saved" || first === "setup" ? `#${first}` : ""));
     if (first === "saved" || first === "setup") setView(first);
-    const back = () => setView(read());
+    const back = () => {
+      const hash = window.location.hash.slice(1);
+      if (!hash.startsWith("invoice-")) pushedView.current = false;
+      setViewing(hash.startsWith("invoice-") ? hash.slice("invoice-".length) : "");
+      setView(read());
+    };
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
   }, []);
@@ -118,11 +130,38 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
     return () => document.removeEventListener("visibilitychange", back);
   }, [view, router]);
   function go(next: View, replace = false) {
-    if (next === view && !replace) return;
+    if (next === view && !replace) { if (viewing) closeInvoice(); return; }
+    setViewing(""); pushedView.current = false;
     window.history[replace ? "replaceState" : "pushState"](null, "", window.location.pathname + (next === "new" ? "" : `#${next}`));
     setView(next);
     window.scrollTo({ top: 0 });
     window.setTimeout(() => heading.current?.focus({ preventScroll: true }), 0);
+  }
+
+  useEffect(() => {
+    if (!viewing) return;
+    let live = true;
+    fetch(`/api/invoices/${viewing}/view`, { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (live) setViewData(response.ok ? { id: viewing, data } : { id: viewing, error: data.error || "The invoice could not be opened. Please try again." });
+      })
+      .catch(() => { if (live) setViewData({ id: viewing, error: "The invoice could not be opened. Check your connection and try again." }); });
+    return () => { live = false; };
+  }, [viewing, viewRound]);
+  function openInvoice(id: string) {
+    setPaying(""); setVoiding(""); setDeleting(""); setListNote(""); setViewData(null);
+    window.history.pushState(null, "", `${window.location.pathname}#invoice-${id}`);
+    pushedView.current = true;
+    setViewing(id);
+    window.scrollTo({ top: 0 });
+    window.setTimeout(() => heading.current?.focus({ preventScroll: true }), 0);
+  }
+  function closeInvoice() {
+    setPaying(""); setVoiding(""); setDeleting("");
+    if (pushedView.current) { pushedView.current = false; window.history.back(); return; }
+    window.history.replaceState(null, "", `${window.location.pathname}#saved`);
+    setViewing("");
   }
 
   const set = (name: keyof ReturnType<typeof blankForm>, value: string) => { setForm((current) => ({ ...current, [name]: value })); setProblem(null); };
@@ -332,7 +371,7 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
       const response = await fetch(`/api/invoices/${row.id}/void`, { method: "POST" });
       const result = await response.json().catch(() => ({}));
       setListNote(response.ok ? `${row.number} is now void. Use Copy to make a corrected one.` : result.error || "The invoice was not changed.");
-      if (response.ok) { setVoiding(""); setVoided((list) => [...list, row.id]); router.refresh(); }
+      if (response.ok) { setVoiding(""); setVoided((list) => [...list, row.id]); setViewRound((round) => round + 1); router.refresh(); }
     } catch { setListNote("The invoice was not changed. Check your connection and try again."); }
     finally { setBusy(""); }
   }
@@ -352,6 +391,7 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
       setAdded((rows) => rows.filter((entry) => entry.id !== row.id).map((entry) => (moved[entry.id] ? { ...entry, number: moved[entry.id] } : entry)));
       if (saved?.id === row.id) setSaved(null);
       setDeleting("");
+      if (viewing === row.id) closeInvoice();
       setListNote(response.ok ? `${row.number} is deleted.${later.length ? ` The invoices after it moved up one number.` : ""}` : "This invoice was already deleted.");
       router.refresh();
     } catch { setListNote("The invoice was not deleted. Check your connection and try again."); }
@@ -368,6 +408,7 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
       if (!response.ok) { setListNote(result.error || "The invoice was not changed."); return; }
       setPayments((all) => ({ ...all, [row.id]: { balance_cents: row.total_cents - result.amount_paid_cents, paid_on: result.paid_on ?? "" } }));
       setPaying("");
+      setViewRound((round) => round + 1);
       setListNote(paid ? `${row.number} is marked as paid.` : `${row.number} is no longer marked as paid.`);
       router.refresh();
     } catch { setListNote("The invoice was not changed. Check your connection and try again."); }
@@ -441,7 +482,79 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
       <div role="tabpanel" id="inv-panel" aria-labelledby={`inv-tab-${tab}`} className="inv">
         {tab === "setup" && <><h2 ref={heading} tabIndex={-1} className="sr-only">Set-up</h2><InvoiceSetup settings={settings} templates={templates} customers={savedCustomers} onUseTemplate={(id) => { applyTemplate(id); go("new"); }} /></>}
 
-        {tab === "saved" && (
+        {tab === "saved" && viewing && (() => {
+          const row = list.find((entry) => entry.id === viewing);
+          if (!row) return (
+            <section className="inv-view">
+              <div><button type="button" className="inv-link inv-view__back" onClick={closeInvoice}>All invoices</button></div>
+              <p className="inv-hint">This invoice is no longer here.</p>
+            </section>
+          );
+          const open = viewData?.id === row.id ? viewData : null;
+          return (
+            <section className="inv-view" aria-labelledby="inv-view-title">
+              <div><button type="button" className="inv-link inv-view__back" onClick={closeInvoice}>All invoices</button></div>
+              <header className="inv-view__head">
+                <h2 id="inv-view-title" ref={heading} tabIndex={-1}><strong>{row.number}</strong> {row.bill_to_name}</h2>
+                <p className={`inv-state is-${kind(row)} ${late.some((entry) => entry.id === row.id) ? "is-late" : ""}`}>{state(row)}</p>
+              </header>
+              {listNote && <p role="status" className="inv-note">{listNote}</p>}
+              <div className="inv-actions inv-view__main">
+                {kind(row) === "unpaid" && <button type="button" className="inv-button" disabled={busy === `paid-${row.id}`} onClick={() => { setPaidDay(dayFromNow(0)); setVoiding(""); setDeleting(""); setPaying(paying === row.id ? "" : row.id); }}>Mark as paid</button>}
+                <button type="button" className={`inv-button ${kind(row) === "unpaid" ? "inv-button--quiet" : ""}`} disabled={busy === `pdf-${row.id}`} onClick={async () => { setBusy(`pdf-${row.id}`); setListNote(await downloadInvoice(row.id, row.number)); setBusy(""); }}>{busy === `pdf-${row.id}` ? "Downloading..." : "Download"}</button>
+              </div>
+              {paying === row.id && (
+                <div role="group" aria-label={`Mark ${row.number} as paid`} className="inv-confirm">
+                  <div className="inv-field"><span>Paid on</span><BrandDate label="Paid on" value={paidDay} max={dayFromNow(0)} onChange={setPaidDay} /></div>
+                  <div className="inv-actions">
+                    <button type="button" className="inv-button" disabled={busy === `paid-${row.id}` || !paidDay} onClick={() => markPaid(row, true)}>{busy === `paid-${row.id}` ? "Saving..." : "Yes, it is paid"}</button>
+                    <button type="button" className="inv-button inv-button--quiet" onClick={() => setPaying("")}>Cancel</button>
+                  </div>
+                </div>
+              )}
+              {open?.data ? <InvoicePreview seller={open.data.seller} value={open.data.value} totals={open.data.totals} vatRate={open.data.vat_rate} number={row.number} status={row.status} />
+                : open?.error ? <p role="alert" className="inv-problem">{open.error}</p>
+                  : <p className="inv-hint" role="status">Opening the invoice...</p>}
+              <section className="inv-view__more" aria-label="Other options">
+                <p className="inv-hint">Other options</p>
+                <div className="inv-view__links">
+                  {kind(row) === "paid" && <button type="button" className="inv-link" disabled={busy === `paid-${row.id}`} onClick={() => markPaid(row, false)}>Mark as not paid</button>}
+                  <button type="button" className="inv-link" disabled={busy === `copy-${row.id}`} onClick={() => copyInvoice(row)}>Make a copy</button>
+                  {row.status === "issued" && <button type="button" className="inv-link" onClick={() => { setPaying(""); setDeleting(""); setVoiding(voiding === row.id ? "" : row.id); }}>Void</button>}
+                  <button type="button" className="inv-link inv-link--bad" onClick={() => { setPaying(""); setVoiding(""); setDeleting(deleting === row.id ? "" : row.id); }}>Delete</button>
+                </div>
+                {voiding === row.id && (
+                  <div role="group" aria-label={`Void ${row.number}?`} className="inv-confirm">
+                    <p>Void {row.number}? It stays in the list, marked Void. This cannot be undone.</p>
+                    <div className="inv-actions">
+                      <button type="button" className="inv-button" disabled={busy === row.id} onClick={() => voidInvoice(row)}>Yes, void it</button>
+                      <button type="button" className="inv-button inv-button--quiet" onClick={() => setVoiding("")}>Keep it</button>
+                    </div>
+                  </div>
+                )}
+                {deleting === row.id && (() => {
+                  const later = after(row), paidSoFar = row.status === "issued" ? row.total_cents - row.balance_cents : 0;
+                  return (
+                    <div role="group" aria-label={`Delete ${row.number}?`} className="inv-confirm">
+                      <p>
+                        Delete <Num>{row.number}</Num>? It is removed for good and no longer counts in Analytics{paidSoFar > 0 ? <>, nor does the <Num>{formatRand(paidSoFar)}</Num> paid on it</> : ""}.
+                        {later.length === 1 && <> <Num>{later[0].number}</Num> becomes <Num>{row.number}</Num>. Copies already downloaded keep their old number.</>}
+                        {later.length > 1 && <> <Num>{later[0].number}</Num> to <Num>{later[later.length - 1].number}</Num> become <Num>{row.number}</Num> to <Num>{invoiceNumber(numberOf(later[later.length - 1]) - 1)}</Num>. Copies already downloaded keep their old number.</>}
+                        {" "}This cannot be undone.
+                      </p>
+                      <div className="inv-actions">
+                        <button type="button" className="inv-button" disabled={busy === `delete-${row.id}`} onClick={() => deleteInvoice(row, later)}>{busy === `delete-${row.id}` ? "Deleting..." : "Yes, delete it"}</button>
+                        <button type="button" className="inv-button inv-button--quiet" onClick={() => setDeleting("")}>Keep it</button>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </section>
+            </section>
+          );
+        })()}
+
+        {tab === "saved" && !viewing && (
           <>
             <h2 ref={heading} tabIndex={-1} className="sr-only">Saved invoices</h2>
             {saved && (
@@ -459,55 +572,15 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
             {shown.length === 0 ? <p className="inv-hint">{list.length ? "No invoices to show here." : "No invoices yet. The first one you save will appear here."}</p> : (
               <ul className="inv-list">
                 {shown.map((row) => (
-                  <li key={row.id} className={`surface-card inv-row ${row.status === "void" ? "is-void" : ""}`}>
-                    <div className="inv-row__main">
-                      <p><strong>{row.number}</strong> {row.bill_to_name}</p>
-                      <p className="inv-hint">{prettyInvoiceDate(row.issue_date)} · {formatRand(row.total_cents)}</p>
-                      <p className={`inv-state is-${kind(row)} ${late.some((entry) => entry.id === row.id) ? "is-late" : ""}`}>{state(row)}</p>
-                    </div>
-                    <div className="inv-actions">
-                      {kind(row) === "unpaid" && <button type="button" className="inv-button" aria-label={`Mark ${row.number} as paid`} disabled={busy === `paid-${row.id}`} onClick={() => { setPaidDay(dayFromNow(0)); setVoiding(""); setPaying(paying === row.id ? "" : row.id); }}>Mark as paid</button>}
-                      {kind(row) === "paid" && <button type="button" className="inv-button inv-button--quiet" aria-label={`${row.number} is not paid`} disabled={busy === `paid-${row.id}`} onClick={() => markPaid(row, false)}>Not paid</button>}
-                      <button type="button" className="inv-button inv-button--quiet" aria-label={`Download ${row.number}`} disabled={busy === `pdf-${row.id}`} onClick={async () => { setBusy(`pdf-${row.id}`); setListNote(await downloadInvoice(row.id, row.number)); setBusy(""); }}>Download</button>
-                      <button type="button" className="inv-button inv-button--quiet" aria-label={`Copy ${row.number}`} disabled={busy === `copy-${row.id}`} onClick={() => copyInvoice(row)}>Copy</button>
-                      {row.status === "issued" && <button type="button" className="inv-button inv-button--quiet" aria-label={`Void ${row.number}`} onClick={() => { setPaying(""); setDeleting(""); setVoiding(voiding === row.id ? "" : row.id); }}>Void</button>}
-                      <button type="button" className="inv-button inv-button--quiet" aria-label={`Delete ${row.number}`} onClick={() => { setPaying(""); setVoiding(""); setDeleting(deleting === row.id ? "" : row.id); }}>Delete</button>
-                    </div>
-                    {paying === row.id && (
-                      <div role="group" aria-label={`Mark ${row.number} as paid`} className="inv-confirm">
-                        <div className="inv-field"><span>Paid on</span><BrandDate label="Paid on" value={paidDay} max={dayFromNow(0)} onChange={setPaidDay} /></div>
-                        <div className="inv-actions">
-                          <button type="button" className="inv-button" disabled={busy === `paid-${row.id}` || !paidDay} onClick={() => markPaid(row, true)}>{busy === `paid-${row.id}` ? "Saving..." : "Yes, it is paid"}</button>
-                          <button type="button" className="inv-button inv-button--quiet" onClick={() => setPaying("")}>Cancel</button>
-                        </div>
-                      </div>
-                    )}
-                    {voiding === row.id && (
-                      <div role="group" aria-label={`Void ${row.number}?`} className="inv-confirm">
-                        <p>Void {row.number}? It stays in the list, marked Void. This cannot be undone.</p>
-                        <div className="inv-actions">
-                          <button type="button" className="inv-button" disabled={busy === row.id} onClick={() => voidInvoice(row)}>Yes, void it</button>
-                          <button type="button" className="inv-button inv-button--quiet" onClick={() => setVoiding("")}>Keep it</button>
-                        </div>
-                      </div>
-                    )}
-                    {deleting === row.id && (() => {
-                      const later = after(row), paidSoFar = row.status === "issued" ? row.total_cents - row.balance_cents : 0;
-                      return (
-                        <div role="group" aria-label={`Delete ${row.number}?`} className="inv-confirm">
-                          <p>
-                            Delete <Num>{row.number}</Num>? It is removed for good and no longer counts in Analytics{paidSoFar > 0 ? <>, nor does the <Num>{formatRand(paidSoFar)}</Num> paid on it</> : ""}.
-                            {later.length === 1 && <> <Num>{later[0].number}</Num> becomes <Num>{row.number}</Num>. Copies already downloaded keep their old number.</>}
-                            {later.length > 1 && <> <Num>{later[0].number}</Num> to <Num>{later[later.length - 1].number}</Num> become <Num>{row.number}</Num> to <Num>{invoiceNumber(numberOf(later[later.length - 1]) - 1)}</Num>. Copies already downloaded keep their old number.</>}
-                            {" "}This cannot be undone.
-                          </p>
-                          <div className="inv-actions">
-                            <button type="button" className="inv-button" disabled={busy === `delete-${row.id}`} onClick={() => deleteInvoice(row, later)}>{busy === `delete-${row.id}` ? "Deleting..." : "Yes, delete it"}</button>
-                            <button type="button" className="inv-button inv-button--quiet" onClick={() => setDeleting("")}>Keep it</button>
-                          </div>
-                        </div>
-                      );
-                    })()}
+                  <li key={row.id}>
+                    <button type="button" className={`surface-card inv-row inv-row--open ${row.status === "void" ? "is-void" : ""}`} onClick={() => openInvoice(row.id)}>
+                      <span className="inv-row__main">
+                        <span className="inv-row__line"><strong>{row.number}</strong> {row.bill_to_name}</span>
+                        <span className="inv-row__line inv-hint">{prettyInvoiceDate(row.issue_date)} · {formatRand(row.total_cents)}</span>
+                        <span className={`inv-row__line inv-state is-${kind(row)} ${late.some((entry) => entry.id === row.id) ? "is-late" : ""}`}>{state(row)}</span>
+                      </span>
+                      <span className="inv-row__go" aria-hidden="true">View</span>
+                    </button>
                   </li>
                 ))}
               </ul>

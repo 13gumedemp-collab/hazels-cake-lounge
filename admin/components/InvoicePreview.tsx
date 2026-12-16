@@ -3,8 +3,9 @@ import type { InvoiceSeller } from "@/lib/invoicePdf";
 
 // The invoice as the customer will receive it. It uses the same amounts, dates
 // and wording as the PDF, and folds neatly on a phone instead of shrinking.
-export default function InvoicePreview({ seller, value, totals, vatRate }: {
+export default function InvoicePreview({ seller, value, totals, vatRate, number, status }: {
   seller: InvoiceSeller; value: InvoiceInput; totals: InvoiceTotals; vatRate: number;
+  number?: string; status?: "issued" | "void"; // a saved invoice
 }) {
   const rows: [string, string, boolean][] = [["Subtotal", formatRand(totals.subtotal_cents), false]];
   if (totals.discount_cents) rows.push(["Discount", formatRand(-totals.discount_cents), false]);
@@ -26,7 +27,8 @@ export default function InvoicePreview({ seller, value, totals, vatRate }: {
         </div>
         <div className="inv-paper__kind">
           <p>{seller.vat_number ? "TAX INVOICE" : "INVOICE"}</p>
-          <p className="inv-paper__soft">Number is added when you save</p>
+          {number ? <p>{number}</p> : <p className="inv-paper__soft">Number is added when you save</p>}
+          {status === "void" && <p className="inv-paper__void">Void</p>}
         </div>
       </header>
       <div className="inv-paper__who">

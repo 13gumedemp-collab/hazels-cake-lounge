@@ -13,7 +13,14 @@ import { formatRand } from "@/lib/invoices";
 export interface OrderLite { id: string; status: string; created: string; date: string; name: string; what: string; price_cents: number | null; paid_cents: number }
 export interface MoneyIn { day: string; cents: number }
 type Tab = "spending" | "cost" | "profit" | "prices";
-const TABS: { value: Tab; label: string }[] = [{ value: "spending", label: "Spending" }, { value: "cost", label: "Cake cost" }, { value: "profit", label: "Profit" }, { value: "prices", label: "Prices" }];
+const TABS: { value: Tab; label: string }[] = [{ value: "spending", label: "Spending" }, { value: "cost", label: "Cake cost" }, { value: "profit", label: "Profit" }, { value: "prices", label: "Ingredients" }];
+// One plain sentence under the tabs, so it is always clear what each one is for.
+const LEADS: Record<Tab, string> = {
+  spending: "Money you spent on the business. Add each slip here.",
+  cost: "Work out what any cake costs you to make, and what to charge for it.",
+  profit: "What you kept from each order after costs.",
+  prices: "What you pay for each ingredient, and your recipes. Cake cost uses these.",
+};
 
 const rand = (cents: number) => formatRand(Math.round(cents));
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -84,6 +91,7 @@ export default function ExpensesDesk(props: { expenses: Expense[]; ingredients: 
       <div role="tablist" aria-label="Expenses" className="inv-tabs ex-tabs">
         {TABS.map((entry) => <button key={entry.value} type="button" role="tab" id={`ex-tab-${entry.value}`} aria-selected={tab === entry.value} aria-controls="ex-panel" onClick={() => go(entry.value)}>{entry.label}</button>)}
       </div>
+      <p className="ex-lead">{LEADS[tab]}</p>
       <div id="ex-panel" role="tabpanel" aria-labelledby={`ex-tab-${tab}`} className="ex-panel">
         {rises.length > 0 && (tab === "spending" || tab === "prices") && (
           <section className="ex-alert" aria-label="Prices that went up">
@@ -190,6 +198,7 @@ function Spending({ expenses, setExpenses, ingredients, orders, today, income, r
               {form.ingredient_id && <label className="inv-field"><span>How many packs?</span><input inputMode="decimal" value={form.packs} onChange={(event) => set("packs", cleanNumber(event.target.value))} /></label>}
             </div>
           )}
+          {form.category === "ingredients" && form.ingredient_id && <p className="inv-hint">Saving this also updates its price under Ingredients.</p>}
           <div className="inv-grid inv-grid--two">
             <div className="inv-field"><span>Day</span><BrandDate label="Day" value={form.spent_on} max={today} onChange={(value) => set("spent_on", value)} /></div>
             <div className="inv-field"><span>For an order? (optional)</span><BrandSelect label="For an order" searchable={orders.length > 6} value={form.order_id} onChange={(value) => set("order_id", value)} options={orderOptions(orders)} /></div>
@@ -328,7 +337,7 @@ function CakeCostTab({ ingredients, recipes, cakes, settings, orders, start, sta
           {listed !== null && sums.costCents > 0 && (
             <p className={`ex-result__list ${listed < sums.suggestedCents ? "is-low" : "is-good"}`}>Your price list says {rand(listed)}. You make {rand(listed - sums.costCents)} on it{listed < sums.suggestedCents ? ", less than you want." : "."}</p>
           )}
-          {sums.missing.length > 0 && <p className="inv-problem">Something in here was removed from your prices. Choose it again.</p>}
+          {sums.missing.length > 0 && <p className="inv-problem">Something in here was removed from Ingredients. Choose it again.</p>}
         </div>
 
         <div className="inv-grid inv-grid--two">
@@ -372,7 +381,7 @@ function CakeCostTab({ ingredients, recipes, cakes, settings, orders, start, sta
                   </div>
                   {removing === cake.id && (
                     <div className="inv-confirm ex-confirm" role="group" aria-label={`Remove ${cake.name}?`}>
-                      <p>Remove &ldquo;{cake.name}&rdquo;? Your recipes and prices stay.</p>
+                      <p>Remove &ldquo;{cake.name}&rdquo;? Your ingredients and recipes stay.</p>
                       <div className="inv-actions"><button type="button" className="inv-button" disabled={busy === cake.id} onClick={() => remove(cake)}>Yes, remove it</button><button type="button" className="inv-button inv-button--quiet" onClick={() => setRemoving("")}>Keep it</button></div>
                     </div>
                   )}

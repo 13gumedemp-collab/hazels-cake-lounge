@@ -1,12 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import AnalyticsDesk from "@/components/AnalyticsDesk";
 import { sastDay, type Facts } from "@/lib/analytics";
+import { invoicePeople } from "@/lib/customerMoney";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 
 export const dynamic = "force-dynamic";
 
 // The database answers with 1 000 rows at most, so a longer history is read in
-// parts. Only dates, amounts and types are read: no names or contact details.
+// parts. Only dates, amounts and types are read, plus customer names for the
+// list of what each customer has paid and still owes (no contact details).
 async function readAll(sb: SupabaseClient, table: string, columns: string, order: string) {
   const rows: any[] = [];
   for (let from = 0; from < 50_000; from += 1000) {
@@ -34,9 +36,22 @@ async function readFacts(): Promise<Facts> {
     // Expenses are new: if they cannot be read, the rest of Analytics still shows.
     readAll(sb, "expenses", "id, spent_on, amount_cents, category", "id").catch(() => []),
   ]);
+  // Who has paid and who still owes. If names cannot be read, the rest still shows.
+  const people = await Promise.all([
+    readAll(sb, "customers", "id, full_name, email", "id"),
+    readAll(sb, "invoices", "id, bill_to_name, bill_to_email, bill_to_phone, total_cents, amount_paid_cents, status", "id"),
+  ]).then(([named, billed]) => {
+    const { byWebsite, others } = invoicePeople(named, [], billed);
+    const nameOf = new Map(named.map((row) => [row.id, String(row.full_name ?? "")]));
+    return [...[...byWebsite].map(([id, money]) => ({ name: nameOf.get(id) || "Customer", ...money })), ...others]
+      .filter((row) => row.invoices > 0)
+      .map((row) => ({ name: row.name, invoices: row.invoices, paid: row.paid_cents, owed: row.owed_cents }))
+      .sort((a, b) => b.owed - a.owed || b.paid - a.paid || a.name.localeCompare(b.name));
+  }).catch(() => []);
   const flavour = (value: string | null) => (value ?? "").trim().replace(/\s+/g, " ").slice(0, 80);
   return {
     today: sastDay(new Date().toISOString()),
+    people,
     orders: orders.map((row) => ({
       day: sastDay(row.created_at), done: sastDay(row.completed_at), event: row.occasion_date ?? "", status: row.status || "enquiry",
       total: row.total_amount_zar == null ? null : Number(row.total_amount_zar), paid: Number(row.amount_paid_zar || 0), customer: row.customer_id ?? "",
