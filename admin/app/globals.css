@@ -1648,3 +1648,12 @@ html.theme-dark .customer-card--invoice:hover { border-color: var(--d-line, rgba
 .ex-total small.is-low { color: var(--b-bad); }
 .an-bars strong.is-low { color: var(--b-bad); }
 .an-bars p span small { color: var(--b-soft); font-weight: 400; }
+
+/* Reminders: one page, three tabs (WhatsApp, Email, Calls). */
+.rem-tabs { margin: 0.5rem 0 1.25rem; max-width: 26rem; }
+.inv-tabs a { display: grid; place-items: center; min-height: 46px; padding: 0.3rem 0.5rem; border-radius: 999px; color: var(--b-text); font-size: 1rem; font-weight: 500; line-height: 1.2; text-align: center; }
+.inv-tabs a:hover { background: var(--b-tint); }
+.inv-tabs a[aria-current="page"], html.theme-dark .inv-tabs a[aria-current="page"] { background: var(--b-gold); color: var(--b-on-gold); font-weight: 600; }
+.rem-body .admin-page, .rem-body > div { max-width: none; margin: 0; padding: 0; }
+.rem-body h1, .rem-body .eyebrow { display: none; }
+.rem-body .page-heading { margin-top: 0; }

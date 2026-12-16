@@ -9,8 +9,8 @@ import NotificationBell from "./NotificationBell";
 // What Hazel uses most comes first; everything else waits under More.
 const pick = (hrefs: string[]) => hrefs.flatMap((href) => NAV.filter((item) => item.href === href));
 const MAIN = pick(["/invoices", "/expenses"]);
-const EVERYDAY = pick(["/", "/orders", "/customers"]);
-const MORE = pick(["/occasions", "/messages", "/whatsapp", "/reminders", "/community", "/analytics", "/pricing", "/settings"]);
+const EVERYDAY = pick(["/", "/orders", "/customers", "/reminders"]);
+const MORE = pick(["/messages", "/occasions", "/community", "/analytics", "/pricing", "/settings"]);
 const PHONE = pick(["/invoices", "/expenses", "/orders", "/customers"]);
 
 export default function Shell({ counts, children }: { counts: Record<string, number>; children: React.ReactNode }) {
