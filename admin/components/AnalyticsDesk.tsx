@@ -217,6 +217,19 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
       <LineChart title="Money in and spent" buckets={buckets} series={[{ name: "Money in", slot: 1, values: inLine }, { name: "Spent", slot: 2, values: spentLine }]} format={money} axis={shortMoney} />
       <div className="an-flow">
         <Bars title="What the money was spent on" rows={spentBy} format={money} none="No expenses in this period. Add them on the Expenses page." />
+        <section className="surface-card an-card">
+          <header className="an-card__head"><div><h3>Profit by order</h3><p>Latest orders with a price and a cost</p></div></header>
+          {(facts.profits ?? []).length === 0 ? <p className="an-hint">None yet. Work out a price under Expenses, or mark a spend for an order.</p> : (
+            <ul className="an-bars">
+              {(facts.profits ?? []).slice(0, 8).map((row, index) => (
+                <li key={`${row.name}-${index}`}>
+                  <p><span>{row.name}<small> · {prettyDay(row.day)}</small></span><strong className={row.price - row.cost < 0 ? "is-low" : ""}>{money((row.price - row.cost) / 100)}<small>price {money(row.price / 100)} · {row.spent ? "spent" : "cost"} {money(row.cost / 100)}</small></strong></p>
+                  <i aria-hidden="true">{row.price > 0 && row.price - row.cost > 0 && <b style={{ width: `${Math.min(100, ((row.price - row.cost) / row.price) * 100)}%` }} />}</i>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
       <p className="an-hint">Add what you spend on the Expenses page. Money in is what was paid towards orders placed in this period, plus invoices that are not for an order, so nothing is counted twice.</p>
       </section>

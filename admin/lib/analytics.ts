@@ -18,9 +18,12 @@ export interface Facts {
   today: string; orders: OrderFact[]; customers: CustomerFact[]; dates: DateFact[]; invoices: InvoiceFact[];
   sent: SentFact[]; messages: MessageFact[]; reviews: ReviewFact[]; logins: LoginFact[]; tasks: TaskFact[]; expenses: ExpenseFact[];
   people?: PersonFact[];
+  profits?: ProfitFact[];
 }
 /** Paid and still owed on invoices, by customer name, as of today (amounts in cents). */
 export interface PersonFact { name: string; invoices: number; paid: number; owed: number }
+/** An order with a price and a cost (amounts in cents). */
+export interface ProfitFact { name: string; day: string; price: number; cost: number; spent: boolean }
 export interface ExpenseFact { day: string; cents: number; category: string }
 
 const DAY = 864e5;

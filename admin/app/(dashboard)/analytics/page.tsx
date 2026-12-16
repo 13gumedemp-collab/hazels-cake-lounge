@@ -48,10 +48,27 @@ async function readFacts(): Promise<Facts> {
       .map((row) => ({ name: row.name, invoices: row.invoices, paid: row.paid_cents, owed: row.owed_cents }))
       .sort((a, b) => b.owed - a.owed || b.paid - a.paid || a.name.localeCompare(b.name));
   }).catch(() => []);
+  // Profit by order: the price, less what was spent on that order. Where no spends are
+  // marked for it, the cost worked out under Price a cake is used instead (never both).
+  const profits = await Promise.all([
+    readAll(sb, "cake_costs", "id, order_id, cost_cents, updated_at", "id"),
+    readAll(sb, "expenses", "id, order_id, amount_cents", "id"),
+    readAll(sb, "customers", "id, full_name", "id"),
+  ]).then(([quotes, spends, named]) => {
+    const worked = new Map<string, number>();
+    for (const row of [...quotes].sort((a, b) => String(a.updated_at).localeCompare(String(b.updated_at)))) if (row.order_id) worked.set(row.order_id, Number(row.cost_cents) || 0);
+    const spent = new Map<string, number>();
+    for (const row of spends) if (row.order_id) spent.set(row.order_id, (spent.get(row.order_id) || 0) + (Number(row.amount_cents) || 0));
+    const nameOf = new Map(named.map((row) => [row.id, String(row.full_name ?? "")]));
+    return orders.filter((row) => row.status !== "cancelled" && row.total_amount_zar != null && (spent.has(row.id) || worked.has(row.id)))
+      .map((row) => ({ name: nameOf.get(row.customer_id) || "Order", day: sastDay(row.created_at), price: Math.round(Number(row.total_amount_zar) * 100), cost: spent.get(row.id) ?? worked.get(row.id) ?? 0, spent: spent.has(row.id) }))
+      .sort((a, b) => b.day.localeCompare(a.day)).slice(0, 12);
+  }).catch(() => []);
   const flavour = (value: string | null) => (value ?? "").trim().replace(/\s+/g, " ").slice(0, 80);
   return {
     today: sastDay(new Date().toISOString()),
     people,
+    profits,
     orders: orders.map((row) => ({
       day: sastDay(row.created_at), done: sastDay(row.completed_at), event: row.occasion_date ?? "", status: row.status || "enquiry",
       total: row.total_amount_zar == null ? null : Number(row.total_amount_zar), paid: Number(row.amount_paid_zar || 0), customer: row.customer_id ?? "",

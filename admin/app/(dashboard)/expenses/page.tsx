@@ -1,5 +1,5 @@
 import ExpensesDesk, { type MoneyIn, type OrderLite } from "@/components/ExpensesDesk";
-import { readCosting, sastToday, toExpense } from "@/lib/expenseStore";
+import { readCosting, sastToday, toExpense, toQuote } from "@/lib/expenseStore";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 
 export const dynamic = "force-dynamic";
@@ -12,14 +12,14 @@ export default async function ExpensesPage() {
   const [costing, expenses, orders, invoices] = await Promise.all([
     readCosting(sb).catch(() => null),
     sb.from("expenses").select("*").order("spent_on", { ascending: false }).order("created_at", { ascending: false }).limit(3000),
-    sb.from("orders").select("id, status, created_at, occasion_date, total_amount_zar, amount_paid_zar, customer:customers ( full_name ), member:circle_members ( occasion_type )").order("created_at", { ascending: false }).limit(1000),
+    sb.from("orders").select("id, status, created_at, occasion_date, total_amount_zar, amount_paid_zar, cake_flavour, customer:customers ( full_name ), member:circle_members ( occasion_type )").order("created_at", { ascending: false }).limit(1000),
     sb.from("invoices").select("order_id, status, issue_date, paid_on, amount_paid_cents, paid_before_cents").is("order_id", null).neq("status", "void").limit(3000),
   ]);
   const failed = !costing || expenses.error || orders.error || invoices.error;
 
   const orderList: OrderLite[] = (orders.data ?? []).map((row: any) => ({
     id: row.id, status: row.status ?? "", created: sast(row.created_at), date: day(row.occasion_date),
-    name: row.customer?.full_name || "No customer", what: row.member?.occasion_type ? `${row.member.occasion_type} cake` : "Cake order",
+    name: row.customer?.full_name || "No customer", what: [row.cake_flavour, row.member?.occasion_type ? `${row.member.occasion_type} cake` : ""].map((part) => String(part ?? "").trim()).filter(Boolean).join(", ") || "Cake order",
     price_cents: row.total_amount_zar == null ? null : Math.round(Number(row.total_amount_zar) * 100), paid_cents: Math.round(Number(row.amount_paid_zar || 0) * 100),
   }));
   // Money in: paid towards orders (by the day the order came in), and invoices that are
@@ -41,7 +41,7 @@ export default async function ExpensesPage() {
         <div role="alert" className="surface-card p-6"><p className="text-creamSoft">Expenses could not be loaded. Nothing has been changed. Please refresh the page, and tell Atlas if it keeps happening.</p></div>
       ) : (
         <ExpensesDesk
-          expenses={(expenses.data ?? []).map(toExpense)} ingredients={costing.ingredients} recipes={costing.recipes} cakes={costing.costs}
+          expenses={(expenses.data ?? []).map(toExpense)} ingredients={costing.ingredients} quotes={costing.raw.map(toQuote)}
           settings={costing.settings} orders={orderList} income={income} today={sastToday()}
         />
       )}

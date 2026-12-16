@@ -16,11 +16,13 @@ export interface Expense { id: string; spent_on: string; amount_cents: number; c
 export const DEFAULT_SETTINGS: CostingSettings = { hourly_cents: 8000, overhead_percent: 10, margin_percent: 40 };
 
 export const CATEGORIES = [
-  { value: "ingredients", label: "Ingredients" }, { value: "packaging", label: "Packaging" }, { value: "decorations", label: "Decorations" },
+  { value: "ingredients", label: "Ingredients" }, { value: "packaging", label: "Boxes and decor" }, { value: "decorations", label: "Decorations" },
   { value: "equipment", label: "Equipment" }, { value: "delivery", label: "Delivery" }, { value: "other", label: "Other" },
 ] as const;
 export type Category = (typeof CATEGORIES)[number]["value"];
 export const categoryLabel = (value: string) => CATEGORIES.find((entry) => entry.value === value)?.label ?? "Other";
+/** The four kinds offered when adding a spend. Older kinds still show in lists and totals. */
+export const SPEND_KINDS = CATEGORIES.filter((entry) => ["ingredients", "packaging", "delivery", "other"].includes(entry.value));
 
 // How a pack is described to people, and what that is in the stored unit.
 export const PACK_UNITS = [
@@ -191,4 +193,45 @@ export function parseExpense(form: { get: (key: string) => unknown }, today: str
   const packs = ingredient_id && Number.isFinite(packsRaw) && packsRaw > 0 && packsRaw <= 10000 ? +packsRaw.toFixed(2) : null;
   if (ingredient_id && !packs) return { error: "Say how many packs you bought, so the price can be kept up to date." };
   return { value: { spent_on, amount_cents: amount, category: category as Category, note: text(form.get("note"), 200), ingredient_id, packs, order_id: isUuid(order) ? order : null } };
+}
+
+
+// ---- Pricing a cake for a quote, before it is made.
+// Ingredients are remembered by what they cost last time (prices change, so each
+// one can be changed), plus boxes and decor, plus hours of work.
+export interface QuoteLine { ingredient_id: string | null; name: string; cost_cents: number }
+export interface Quote {
+  id: string; name: string; order_id: string | null; lines: QuoteLine[]; extras_cents: number; hours: number;
+  cost_cents: number; suggested_cents: number; updated_at: string;
+}
+export function quoteSums(lines: { cost_cents: number }[], extrasCents: number, hours: number, settings: CostingSettings) {
+  const ingredientsCents = lines.reduce((sum, line) => sum + (line.cost_cents || 0), 0);
+  const timeCents = Math.round((hours || 0) * settings.hourly_cents);
+  const costCents = ingredientsCents + (extrasCents || 0) + timeCents;
+  // The price to quote: cost plus the profit Hazel wants, rounded up to the next R10.
+  const suggestedCents = costCents ? Math.ceil((costCents * (1 + settings.margin_percent / 100)) / 1000) * 1000 : 0;
+  return { ingredientsCents, extrasCents: extrasCents || 0, timeCents, costCents, suggestedCents };
+}
+export function parseQuote(raw: any, knownIngredients: Set<string>): { error: string } | { value: { id: string | null; name: string; order_id: string | null; lines: QuoteLine[]; extras_cents: number; hours: number } } {
+  const name = text(raw?.name, 100);
+  if (!name) return { error: "Say what cake it is, for example Chocolate cake, 8 inch." };
+  const rows = Array.isArray(raw?.lines) ? raw.lines : [];
+  if (rows.length > 30) return { error: "Use 30 ingredients or fewer." };
+  const lines: QuoteLine[] = [];
+  for (const row of rows) {
+    const lineName = text(row?.name, 80);
+    const cost = cents(row?.cost);
+    if (!lineName && cost === null) continue;
+    if (!lineName) return { error: "Give each ingredient a name." };
+    if (cost === null) return { error: `Say what the ${lineName} costs for this cake.` };
+    const id = isUuid(row?.ingredient_id) && knownIngredients.has(row.ingredient_id) ? row.ingredient_id : null;
+    lines.push({ ingredient_id: id, name: lineName, cost_cents: cost });
+  }
+  const extras = raw?.extras === "" || raw?.extras === undefined || raw?.extras === null ? 0 : cents(raw.extras);
+  if (extras === null) return { error: "Check the amount for boxes and decor." };
+  const hours = raw?.hours === "" || raw?.hours === undefined || raw?.hours === null ? 0 : number(raw.hours);
+  if (!Number.isFinite(hours) || hours < 0 || hours > 100) return { error: "Hours of work should be between 0 and 100." };
+  if (!lines.length && !extras && !hours) return { error: "Add an ingredient, boxes and decor, or hours of work." };
+  const orderId = isUuid(raw?.order_id) ? raw.order_id : null;
+  return { value: { id: isUuid(raw?.id) ? raw.id : null, name, order_id: orderId, lines, extras_cents: extras, hours: Math.round(hours * 100) / 100 } };
 }

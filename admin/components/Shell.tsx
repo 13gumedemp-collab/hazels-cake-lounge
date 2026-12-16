@@ -6,11 +6,12 @@ import { NAV } from "@/lib/nav";
 import Icon from "./Icon";
 import NotificationBell from "./NotificationBell";
 
-const GROUPS: { label: string; items: typeof NAV }[] = [
-  { label: "Today", items: NAV.filter((n) => ["/", "/orders", "/occasions", "/invoices"].includes(n.href)) },
-  { label: "People", items: NAV.filter((n) => ["/customers", "/community", "/whatsapp", "/messages", "/reminders"].includes(n.href)) },
-  { label: "Insight", items: NAV.filter((n) => ["/analytics", "/expenses", "/pricing", "/settings"].includes(n.href)) },
-];
+// What Hazel uses most comes first; everything else waits under More.
+const pick = (hrefs: string[]) => hrefs.flatMap((href) => NAV.filter((item) => item.href === href));
+const MAIN = pick(["/invoices", "/expenses"]);
+const EVERYDAY = pick(["/", "/orders", "/customers"]);
+const MORE = pick(["/occasions", "/messages", "/whatsapp", "/reminders", "/community", "/analytics", "/pricing", "/settings"]);
+const PHONE = pick(["/invoices", "/expenses", "/orders", "/customers"]);
 
 export default function Shell({ counts, children }: { counts: Record<string, number>; children: React.ReactNode }) {
   const pathname = usePathname();
@@ -18,6 +19,7 @@ export default function Shell({ counts, children }: { counts: Record<string, num
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [ready, setReady] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   // Read the stored width once, before enabling transitions, so the sidebar
   // never animates on first paint or on page navigation.
@@ -37,7 +39,11 @@ export default function Shell({ counts, children }: { counts: Record<string, num
 
   const active = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
   const badge = (key: string | null) => (key && counts[key] ? counts[key] : 0);
-  const currentPage = NAV.find((item) => active(item.href))?.label || "Overview";
+  const currentPage = NAV.find((item) => active(item.href))?.label || "Home";
+  const inMore = MORE.some((item) => active(item.href));
+  const moreBadge = MORE.some((item) => badge(item.badge) > 0);
+  // The page you are on is never hidden: More opens when you are on one of its pages.
+  useEffect(() => { if (inMore) setMoreOpen(true); }, [inMore]);
 
   async function logout() {
     await fetch("/api/logout", { method: "POST" }).catch(() => {});
@@ -54,14 +60,50 @@ export default function Shell({ counts, children }: { counts: Record<string, num
         </div>
       </div>
 
-      <nav className="flex-1 px-3 space-y-5 overflow-y-auto">
-        {GROUPS.map((group) => (
-          <div key={group.label}>
-            <p className={`px-3 mb-1.5 text-[0.6rem] tracking-[0.25em] uppercase text-muted transition-all duration-300 ${collapsed ? "lg:opacity-0 lg:h-0 lg:mb-0 lg:overflow-hidden" : ""}`}>
-              {group.label}
-            </p>
-            <div className="space-y-1">
-              {group.items.map((item) => {
+      <nav className="flex-1 px-3 overflow-y-auto">
+        {[MAIN, EVERYDAY].map((items, index) => (
+          <div key={index} className={index ? "sidebar-split space-y-1" : "space-y-1"}>
+              {items.map((item) => {
+                const on = active(item.href);
+                const n = badge(item.badge);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    title={collapsed ? item.label : undefined}
+                    className={`group relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors duration-200 ${
+                      on ? "bg-gold/10 text-gold" : "text-creamSoft hover:text-cream hover:bg-white/[0.04]"
+                    } ${collapsed ? "lg:justify-center" : ""} ${index === 0 ? "sidebar-main" : ""}`}
+                  >
+                    <span className={`absolute left-0 top-1/2 -translate-y-1/2 w-[3px] rounded-r bg-gold transition-[height,opacity] duration-300 ease-cinematic ${on ? "h-6 opacity-100" : "h-0 opacity-0"}`} />
+                    <Icon name={item.icon} className="w-5 h-5 shrink-0" />
+                    <span className={`flex-1 whitespace-nowrap transition-all duration-300 ${collapsed ? "lg:opacity-0 lg:w-0 lg:overflow-hidden" : "opacity-100"}`}>{item.label}</span>
+                    {n > 0 && (
+                      <span className={`min-w-[20px] h-5 px-1.5 rounded-full bg-gold/20 text-gold text-[11px] grid place-items-center ${collapsed ? "lg:absolute lg:top-1 lg:right-1 lg:min-w-0 lg:w-2 lg:h-2 lg:p-0" : ""}`}>
+                        <span className={collapsed ? "lg:hidden" : ""}>{n}</span>
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+          </div>
+        ))}
+        <div className="sidebar-split">
+          <button
+            type="button"
+            onClick={() => setMoreOpen((open) => !open)}
+            aria-expanded={moreOpen}
+            title={collapsed ? "More" : undefined}
+            className={`group relative w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-creamSoft hover:text-cream hover:bg-white/[0.04] transition-colors duration-200 ${collapsed ? "lg:justify-center" : ""}`}
+          >
+            <Icon name="more" className="w-5 h-5 shrink-0" />
+            <span className={`flex-1 text-left whitespace-nowrap transition-all duration-300 ${collapsed ? "lg:opacity-0 lg:w-0 lg:overflow-hidden" : "opacity-100"}`}>More</span>
+            <span aria-hidden="true" className={`sidebar-chevron ${moreOpen ? "is-open" : ""} ${collapsed ? "lg:hidden" : ""}`} />
+            {moreBadge && !moreOpen && <span className="absolute top-2 left-7 w-2 h-2 rounded-full bg-gold" aria-label="Something new under More" />}
+          </button>
+          {moreOpen && (
+            <div className="space-y-1 mt-1">
+              {MORE.map((item) => {
                 const on = active(item.href);
                 const n = badge(item.badge);
                 return (
@@ -85,8 +127,8 @@ export default function Shell({ counts, children }: { counts: Record<string, num
                 );
               })}
             </div>
-          </div>
-        ))}
+          )}
+        </div>
       </nav>
 
       <button
@@ -136,14 +178,20 @@ export default function Shell({ counts, children }: { counts: Record<string, num
 
       {/* Mobile bottom nav */}
       <nav className="admin-bottom-nav lg:hidden fixed bottom-0 inset-x-0 z-30 grid grid-cols-5 backdrop-blur">
-        {NAV.filter((item) => ["/", "/occasions", "/orders", "/customers", "/community"].includes(item.href)).map((item) => (
+        {PHONE.map((item) => (
           <Link key={item.href} href={item.href}
-            className={`relative flex flex-col items-center gap-0.5 min-w-0 py-2.5 text-[9px] sm:text-[10px] ${active(item.href) ? "text-gold" : "text-muted"}`}>
+            className={`relative flex flex-col items-center gap-0.5 min-w-0 py-2.5 text-[10px] sm:text-[11px] ${active(item.href) ? "text-gold" : "text-muted"}`}>
             <Icon name={item.icon} className="w-5 h-5" />
-            <span className="max-w-full truncate px-1">{item.label}</span>
+            <span className="max-w-full px-1">{item.label}</span>
             {badge(item.badge) > 0 && <span className="absolute top-1 right-1/4 w-1.5 h-1.5 rounded-full bg-gold" />}
           </Link>
         ))}
+        <button type="button" onClick={() => setMobileOpen(true)} aria-label="More pages"
+          className={`relative flex flex-col items-center gap-0.5 min-w-0 py-2.5 text-[10px] sm:text-[11px] ${!PHONE.some((item) => active(item.href)) ? "text-gold" : "text-muted"}`}>
+          <Icon name="more" className="w-5 h-5" />
+          <span className="max-w-full px-1">More</span>
+          {moreBadge && <span className="absolute top-1 right-1/4 w-1.5 h-1.5 rounded-full bg-gold" />}
+        </button>
       </nav>
     </div>
   );

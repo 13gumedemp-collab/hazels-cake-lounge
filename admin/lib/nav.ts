@@ -8,7 +8,7 @@ export interface NavItem {
 }
 
 export const NAV: NavItem[] = [
-  { href: "/", label: "Overview", icon: "home", badge: null },
+  { href: "/", label: "Home", icon: "home", badge: null },
   { href: "/occasions", label: "Occasions", icon: "calendar", badge: "occasions" },
   { href: "/orders", label: "Orders", icon: "kanban", badge: "orders" },
   { href: "/invoices", label: "Invoices", icon: "invoice", badge: null },

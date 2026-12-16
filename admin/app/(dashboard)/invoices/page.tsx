@@ -18,9 +18,11 @@ function toOrder(row: any): InvoiceOrder {
   };
 }
 
-export default async function InvoicesPage({ searchParams }: { searchParams: Promise<{ order?: string | string[] }> }) {
-  const { order } = await searchParams;
+export default async function InvoicesPage({ searchParams }: { searchParams: Promise<{ order?: string | string[]; quote?: string | string[] }> }) {
+  const { order, quote } = await searchParams;
   const startOrderId = typeof order === "string" && UUID.test(order) ? order : "";
+  // From Expenses, Price a cake: the cake and the price worked out for it.
+  const quoteId = typeof quote === "string" && UUID.test(quote) ? quote : "";
   const sb = supabaseAdmin();
   const [invoiceResult, orderResult, customerResult, templateResult, startResult, context] = await Promise.all([
     sb.from("invoices").select("id, sequence, status, bill_to_name, issue_date, due_date, total_cents, amount_paid_cents, paid_on").order("sequence", { ascending: false }).limit(200),
@@ -30,6 +32,8 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
     startOrderId ? sb.from("orders").select(ORDER_FIELDS).eq("id", startOrderId).limit(1) : Promise.resolve({ data: [], error: null }),
     readInvoiceContext(sb).catch(() => null),
   ]);
+  const quoted = quoteId ? await sb.from("cake_costs").select("name, suggested_cents").eq("id", quoteId).maybeSingle().then(({ data }) => data, () => null) : null;
+  const startQuote = quoted && Number(quoted.suggested_cents) > 0 ? { description: String(quoted.name || "Cake").slice(0, 200), price: (Number(quoted.suggested_cents) / 100).toFixed(2) } : null;
 
   const invoices: InvoiceRow[] = (invoiceResult.data ?? []).map((row: any) => ({
     id: row.id, number: invoiceNumber(row.sequence), status: row.status, bill_to_name: row.bill_to_name, issue_date: row.issue_date,
@@ -53,7 +57,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       {failed || !context ? (
         <div role="alert" className="surface-card p-6"><p className="text-creamSoft">Invoices could not be loaded. Nothing has been changed. Please refresh the page, and tell Atlas if it keeps happening.</p></div>
       ) : (
-        <InvoiceDesk invoices={invoices} orders={orders} customers={customers} savedCustomers={readCustomers(templateResult.data ?? [])} templates={readTemplates(templateResult.data ?? [])} settings={context.settings} seller={context.seller} vatRate={context.vatRate} startOrderId={startOrderId} />
+        <InvoiceDesk startQuote={startQuote} invoices={invoices} orders={orders} customers={customers} savedCustomers={readCustomers(templateResult.data ?? [])} templates={readTemplates(templateResult.data ?? [])} settings={context.settings} seller={context.seller} vatRate={context.vatRate} startOrderId={startOrderId} />
       )}
     </div>
   );

@@ -1628,3 +1628,23 @@ html.theme-dark .customer-card--invoice:hover { border-color: var(--d-line, rgba
 .inv-view__links .inv-link { padding-left: 0; }
 .inv-link--bad, html.theme-dark .inv-link--bad { color: var(--b-bad); }
 .inv-paper__void { color: #b3261e; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+
+/* New invoice: three short pages. */
+.inv-progress { color: var(--b-soft); font-size: 0.9rem; font-weight: 600; letter-spacing: 0.02em; }
+.inv-bar__row > span:empty { flex: 1 1 auto; }
+
+/* Menu: Invoices and Expenses first, a thin line, then the rest; More folds away. */
+.sidebar-split { margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px solid var(--b-line); }
+.sidebar-main { font-size: 0.95rem; font-weight: 600; }
+.sidebar-chevron { width: 8px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 200ms ease; opacity: 0.7; }
+.sidebar-chevron.is-open { transform: rotate(-135deg); }
+
+/* Expenses, simplified: inline links, ingredient rows, and the price block. */
+.inv-link.ex-inline { min-height: 0; padding: 0; }
+.ex-block { display: grid; gap: 0.8rem; }
+.ex-block > h3 { font-size: 1.05rem; }
+.ex-part__was { grid-column: 1 / -1; margin-top: -0.4rem; }
+.ex-part .inv-field input + input, .ex-part .inv-field .bselect + input { margin-top: 0.5rem; }
+.ex-total small.is-low { color: var(--b-bad); }
+.an-bars strong.is-low { color: var(--b-bad); }
+.an-bars p span small { color: var(--b-soft); font-weight: 400; }
