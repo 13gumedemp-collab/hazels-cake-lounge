@@ -1,12 +1,13 @@
 // People Hazel invoices who may never have used the website. They are kept apart
 // from website customers on purpose: adding someone here must not sign them up
 // for reminders, emails or calls they never agreed to.
-export interface SavedCustomer { id: string; name: string; phone: string; email: string }
+// was: earlier names and emails, so invoices made under them stay with the person.
+export interface SavedCustomer { id: string; name: string; phone: string; email: string; was?: string[] }
 
 export const CUSTOMER_PREFIX = "invoice_customer:";
 export const MAX_SAVED_CUSTOMERS = 500;
 
-export function parseCustomer(raw: unknown): { error: string; field: string } | { value: Omit<SavedCustomer, "id"> } {
+export function parseCustomer(raw: unknown): { error: string; field: string } | { value: Omit<SavedCustomer, "id" | "was"> } {
   const body = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const text = (key: string) => (typeof body[key] === "string" ? (body[key] as string).replace(/\s+/g, " ").trim() : "");
   const value = { name: text("name"), phone: text("phone"), email: text("email").toLowerCase() };
@@ -20,7 +21,9 @@ export function readCustomers(rows: { key: string; value: unknown }[]): SavedCus
   return rows.flatMap((row) => {
     if (!row.key.startsWith(CUSTOMER_PREFIX)) return [];
     const parsed = parseCustomer(row.value);
-    return "error" in parsed ? [] : [{ id: row.key.slice(CUSTOMER_PREFIX.length), ...parsed.value }];
+    if ("error" in parsed) return [];
+    const was = (row.value as { was?: unknown }).was;
+    return [{ id: row.key.slice(CUSTOMER_PREFIX.length), ...parsed.value, ...(Array.isArray(was) ? { was: was.filter((key): key is string => typeof key === "string") } : {}) }];
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
 

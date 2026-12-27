@@ -18,8 +18,8 @@ function toOrder(row: any): InvoiceOrder {
   };
 }
 
-export default async function InvoicesPage({ searchParams }: { searchParams: Promise<{ order?: string | string[]; quote?: string | string[] }> }) {
-  const { order, quote } = await searchParams;
+export default async function InvoicesPage({ searchParams }: { searchParams: Promise<{ order?: string | string[]; quote?: string | string[]; customer?: string | string[] }> }) {
+  const { order, quote, customer } = await searchParams;
   const startOrderId = typeof order === "string" && UUID.test(order) ? order : "";
   // From Expenses, Price a cake: the cake and the price worked out for it.
   const quoteId = typeof quote === "string" && UUID.test(quote) ? quote : "";
@@ -45,6 +45,22 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   const customers: InvoiceCustomer[] = (customerResult.data ?? []).filter((row) => row.full_name).map((row) => ({
     id: row.id, name: row.full_name, email: row.email ?? "", phone: row.whatsapp_number ?? "",
   }));
+  // From a customer's page: their details are filled in. Someone only ever invoiced
+  // is "i-" and their saved entry, or one of their invoices.
+  const savedCustomers = readCustomers(templateResult.data ?? []);
+  const wanted = typeof customer === "string" && UUID.test(customer.replace(/^i-/, "")) ? customer : "";
+  let startCustomer: { pick: string; name: string; email: string; phone: string } | null = null;
+  if (wanted.startsWith("i-")) {
+    const kept = savedCustomers.find((entry) => entry.id === wanted.slice(2));
+    if (kept) startCustomer = { pick: `saved:${kept.id}`, name: kept.name, email: kept.email, phone: kept.phone };
+    else {
+      const { data: billed } = await sb.from("invoices").select("bill_to_name, bill_to_email, bill_to_phone").eq("id", wanted.slice(2)).maybeSingle();
+      if (billed) startCustomer = { pick: "order", name: billed.bill_to_name ?? "", email: billed.bill_to_email ?? "", phone: billed.bill_to_phone ?? "" };
+    }
+  } else if (wanted) {
+    const person = customers.find((entry) => entry.id === wanted);
+    if (person) startCustomer = { pick: `site:${person.id}`, name: person.name, email: person.email, phone: person.phone };
+  }
   const failed = invoiceResult.error || orderResult.error || customerResult.error || templateResult.error || startResult.error;
 
   return (
@@ -57,7 +73,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       {failed || !context ? (
         <div role="alert" className="surface-card p-6"><p className="text-creamSoft">Invoices could not be loaded. Nothing has been changed. Please refresh the page, and tell Atlas if it keeps happening.</p></div>
       ) : (
-        <InvoiceDesk startQuote={startQuote} invoices={invoices} orders={orders} customers={customers} savedCustomers={readCustomers(templateResult.data ?? [])} templates={readTemplates(templateResult.data ?? [])} settings={context.settings} seller={context.seller} vatRate={context.vatRate} startOrderId={startOrderId} />
+        <InvoiceDesk startCustomer={startCustomer} startQuote={startQuote} invoices={invoices} orders={orders} customers={customers} savedCustomers={savedCustomers} templates={readTemplates(templateResult.data ?? [])} settings={context.settings} seller={context.seller} vatRate={context.vatRate} startOrderId={startOrderId} />
       )}
     </div>
   );

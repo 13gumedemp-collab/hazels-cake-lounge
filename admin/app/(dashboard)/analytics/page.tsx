@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import AnalyticsDesk from "@/components/AnalyticsDesk";
 import { sastDay, type Facts } from "@/lib/analytics";
 import { invoicePeople } from "@/lib/customerMoney";
+import { CUSTOMER_PREFIX, readCustomers } from "@/lib/invoiceCustomers";
 import { supabaseAdmin } from "@/lib/supabaseServer";
 
 export const dynamic = "force-dynamic";
@@ -40,8 +41,9 @@ async function readFacts(): Promise<Facts> {
   const people = await Promise.all([
     readAll(sb, "customers", "id, full_name, email", "id"),
     readAll(sb, "invoices", "id, bill_to_name, bill_to_email, bill_to_phone, total_cents, amount_paid_cents, status", "id"),
-  ]).then(([named, billed]) => {
-    const { byWebsite, others } = invoicePeople(named, [], billed);
+    sb.from("app_settings").select("key, value").like("key", `${CUSTOMER_PREFIX}%`),
+  ]).then(([named, billed, saved]) => {
+    const { byWebsite, others } = invoicePeople(named, readCustomers(saved.data ?? []), billed);
     const nameOf = new Map(named.map((row) => [row.id, String(row.full_name ?? "")]));
     return [...[...byWebsite].map(([id, money]) => ({ name: nameOf.get(id) || "Customer", ...money })), ...others]
       .filter((row) => row.invoices > 0)

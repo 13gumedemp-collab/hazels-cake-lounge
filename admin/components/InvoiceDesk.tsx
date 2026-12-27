@@ -51,9 +51,10 @@ const blankTemplate = { open: false, name: "", note: "", taken: false, failed: f
 
 const downloadInvoice = (id: string, number: string) => saveFile(`/api/invoices/${id}/pdf`, `${number}.pdf`);
 
-export default function InvoiceDesk({ invoices, orders, customers, savedCustomers, templates, settings, seller, vatRate, startOrderId, startQuote = null }: {
+export default function InvoiceDesk({ invoices, orders, customers, savedCustomers, templates, settings, seller, vatRate, startOrderId, startQuote = null, startCustomer = null }: {
   invoices: InvoiceRow[]; orders: InvoiceOrder[]; customers: InvoiceCustomer[]; savedCustomers: SavedCustomer[]; templates: InvoiceTemplate[];
   settings: InvoiceSettings; seller: InvoiceSeller; vatRate: number; startOrderId: string; startQuote?: { description: string; price: string } | null;
+  startCustomer?: { pick: string; name: string; email: string; phone: string } | null;
 }) {
   const router = useRouter();
   const customerFor = (order: InvoiceOrder) => (customers.some((entry) => entry.id === order.customer_id) ? `site:${order.customer_id}` : order.customer_name ? "order" : "");
@@ -63,9 +64,9 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
   });
   const startOrder = orders.find((order) => order.id === startOrderId);
   const [view, setView] = useState<View>("new");
-  const [form, setForm] = useState(() => (startOrder ? orderForm(startOrder) : blankForm()));
+  const [form, setForm] = useState(() => (startOrder ? orderForm(startOrder) : startCustomer ? { ...blankForm(), bill_to_name: startCustomer.name, bill_to_email: startCustomer.email, bill_to_phone: startCustomer.phone } : blankForm()));
   const [items, setItems] = useState<ItemDraft[]>(() => [startQuote ? { key: 1, description: startQuote.description, quantity: "1", unit_price: startQuote.price } : startOrder ? { key: 1, description: startOrder.title, quantity: "1", unit_price: startOrder.total } : blankItem(1)]);
-  const [customer, setCustomer] = useState(startOrder ? customerFor(startOrder) : "");
+  const [customer, setCustomer] = useState(startOrder ? customerFor(startOrder) : startCustomer?.pick ?? "");
   const [editCustomer, setEditCustomer] = useState(false);
   const [nextKey, setNextKey] = useState(2);
   // The new invoice is three short pages: who it is for, what they bought, payment.
@@ -104,7 +105,10 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
     const read = (): View => { const hash = window.location.hash.slice(1); return hash === "preview" || hash === "saved" || hash === "setup" ? hash : hash.startsWith("invoice-") ? "saved" : "new"; };
     const stepOf = (hash: string) => (hash === "step-3" ? 3 : hash === "step-2" ? 2 : 1);
     const first = read();
-    window.history.replaceState(null, "", window.location.pathname + (first === "saved" || first === "setup" ? `#${first}` : ""));
+    // A link straight to one invoice, for example from a customer's page.
+    const linked = window.location.hash.startsWith("#invoice-") ? window.location.hash.slice("#invoice-".length) : "";
+    if (linked) setViewing(linked);
+    window.history.replaceState(null, "", window.location.pathname + (linked ? `#invoice-${linked}` : first === "saved" || first === "setup" ? `#${first}` : ""));
     if (first === "saved" || first === "setup") setView(first);
     const back = () => {
       const hash = window.location.hash.slice(1);

@@ -1657,3 +1657,31 @@ html.theme-dark .customer-card--invoice:hover { border-color: var(--d-line, rgba
 .rem-body .admin-page, .rem-body > div { max-width: none; margin: 0; padding: 0; }
 .rem-body h1, .rem-body .eyebrow { display: none; }
 .rem-body .page-heading { margin-top: 0; }
+
+/* Customers: a plain list of names, and one simple page for each person. */
+.cust { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; }
+.cust > .inv-view__back { justify-self: start; }
+.cust section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+.cust h2 { font-family: var(--font-fraunces), Georgia, serif; font-size: 1.2rem; color: var(--b-text); }
+.cust h1 { overflow-wrap: anywhere; }
+.cust-list { margin: 0; padding: 0; list-style: none; overflow: hidden; }
+.cust-list li + li { border-top: 1px solid var(--b-line); }
+.cust-list li > a, .cust-list li > div { display: flex; align-items: center; justify-content: space-between; gap: 0.3rem 1rem; min-height: 58px; padding: 0.8rem 1.1rem; color: var(--b-text); line-height: 1.4; }
+.cust-list li > a:hover { background: var(--b-tint); }
+.cust-list li > a:focus-visible { outline: 2px solid var(--b-gold); outline-offset: -2px; }
+.cust-list strong { min-width: 0; font-size: 1.02rem; font-weight: 600; overflow-wrap: anywhere; }
+.cust-list li > * > span:last-child { max-width: 55%; color: var(--b-soft); font-size: 0.92rem; text-align: right; }
+.cust-list li > * > span.is-owing:last-child, .cust-money .is-owing dd { color: var(--b-bad); font-weight: 600; }
+.cust-list small { display: block; color: var(--b-soft); font-size: 0.86rem; overflow-wrap: anywhere; }
+.cust-what { min-width: 0; }
+.cust-photos { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }
+.cust-photos img { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; }
+a.inv-button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.cust-money { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; padding: 1.1rem; }
+.cust-money dt, .cust-facts dt { color: var(--b-soft); font-size: 0.9rem; }
+.cust-money dd { font-family: var(--font-fraunces), Georgia, serif; font-size: 1.45rem; }
+.cust-facts { display: grid; gap: 0.7rem; padding: 1.1rem; }
+.cust-facts div { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 0.75rem; }
+.cust-facts dd { overflow-wrap: anywhere; white-space: pre-wrap; }
+.inv-tabs button[aria-pressed="true"], html.theme-dark .inv-tabs button[aria-pressed="true"] { background: var(--b-gold); color: var(--b-on-gold); font-weight: 600; }
+@media (max-width: 520px) { .cust-actions .inv-button { flex: 1 1 auto; padding-inline: 0.8rem; } }

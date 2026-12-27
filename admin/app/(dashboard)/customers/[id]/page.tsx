@@ -1,155 +1,148 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { supabaseAdmin } from "@/lib/supabaseServer";
+import { notFound, redirect } from "next/navigation";
+import CustomerActions from "@/components/CustomerActions";
+import { readBook, realEmail, whatsappNumber } from "@/lib/customerBook";
+import { findPerson, personRef } from "@/lib/customerMoney";
+import { UUID } from "@/lib/invoiceStore";
+import { formatRand, invoiceNumber } from "@/lib/invoices";
 import { prettyDate } from "@/lib/occasions";
+import { supabaseAdmin } from "@/lib/supabaseServer";
 
 export const dynamic = "force-dynamic";
 
-const money = (value: number | null) => value == null
-  ? "Not set"
-  : new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR" }).format(value);
+const STAGES: Record<string, string> = { enquiry: "New enquiry", quoted: "Quoted", deposit_paid: "Confirmed", baking: "Baking", ready: "Ready", completed: "Completed", cancelled: "Cancelled" };
+const day = (stamp: string) => prettyDate(new Date(Date.parse(stamp) + 2 * 36e5));
 
-function dateTime(value: string | null) {
-  if (!value) return "Not recorded";
-  return new Date(value).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Johannesburg" });
-}
-
-export default async function CustomerProfile({ params }: { params: Promise<{ id: string }> }) {
-  const { id: customerId } = await params;
+// One page for every customer. Anything we do not know is left out, not shown empty.
+export default async function CustomerPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!UUID.test(id.replace(/^i-/, ""))) notFound();
   const sb = supabaseAdmin();
-  const [customerResult, circleResult, ordersResult, messagesResult, whatsappResult, callsResult, loginResult] = await Promise.all([
-    sb.from("customers").select("*").eq("id", customerId).maybeSingle(),
-    sb.from("circle_members").select("*").eq("customer_id", customerId).order("occasion_date"),
-    sb.from("orders").select("*").eq("customer_id", customerId).order("created_at", { ascending: false }),
-    sb.from("reminder_log").select("*").eq("customer_id", customerId).order("sent_at", { ascending: false }).limit(100),
-    sb.from("whatsapp_reminders_due").select("*").eq("customer_id", customerId).order("created_at", { ascending: false }),
-    sb.from("phone_call_reminders_due").select("*").eq("customer_id", customerId).order("created_at", { ascending: false }),
-    sb.from("customer_login_activity").select("*").eq("customer_id", customerId).order("created_at", { ascending: false }).limit(12),
-  ]);
+  const { people } = await readBook(sb);
 
-  const customer = customerResult.data;
-  if (!customer) notFound();
-  const circle = circleResult.data || [];
-  const orders = ordersResult.data || [];
-  const messages = messagesResult.data || [];
-  const whatsapp = whatsappResult.data || [];
-  const calls = callsResult.data || [];
-  const logins = loginResult.data || [];
+  const found = id.startsWith("i-") ? findPerson(people, id) : {};
+  if (found.site) redirect(`/customers/${found.site}`);
+  const person = found.person;
+  if (id.startsWith("i-") && !person) notFound();
 
-  const signedCircle = await Promise.all(circle.map(async (member: any) => {
-    const photos = await Promise.all((member.photo_paths || []).map(async (path: string) => {
-      const { data } = await sb.storage.from("inspiration-photos").createSignedUrl(path, 3600);
-      return data?.signedUrl || null;
-    }));
-    return { ...member, photos: photos.filter(Boolean) as string[] };
-  }));
+  const site = person ? null : await readWebsite(sb, id);
+  if (!person && !site) notFound();
+  const money = person ?? people.byWebsite.get(id);
+  const { data: invoiceRows, error: invoiceError } = money?.invoice_ids.length
+    ? await sb.from("invoices").select("id, sequence, issue_date, total_cents, amount_paid_cents").in("id", money.invoice_ids.slice(0, 100)).order("sequence", { ascending: false })
+    : { data: [], error: null };
+  if (invoiceError) throw new Error(invoiceError.message);
+  const invoices = invoiceRows ?? [];
 
-  const address = [customer.address_line_1, customer.address_line_2, customer.suburb, customer.city, customer.province, customer.postal_code].filter(Boolean).join(", ");
+  const customer = site?.customer;
+  const name = person?.name ?? customer.full_name;
+  const phone = person?.phone ?? customer.whatsapp_number ?? "";
+  const email = person?.email ?? realEmail(customer.email);
+  const address = customer ? [customer.address_line_1, customer.address_line_2, customer.suburb, customer.city, customer.province, customer.postal_code].filter(Boolean).join(", ") : "";
+  const facts = ([["Phone", phone], ["Email", email], ["Address", address], ["Birthday", customer?.own_birthday ? prettyDate(customer.own_birthday) : ""], ["Notes", customer?.notes ?? ""]] as [string, string][]).filter(([, value]) => value);
+  const reminders = customer ? [customer.email_consent && !customer.email_unsubscribed && "email", customer.whatsapp_consent && "WhatsApp"].filter(Boolean).join(" and ") : "";
 
   return (
-    <div className="admin-page max-w-7xl mx-auto">
-      <Link href="/customers" className="text-sm text-gold hover:underline">Back to customers</Link>
-      <section className="customer-profile-hero mt-4">
-        <span className="customer-profile-hero__initial">{customer.full_name.charAt(0).toUpperCase()}</span>
-        <div className="min-w-0">
-          <p className="eyebrow">Customer profile</p>
-          <h1>{customer.full_name}</h1>
-          <p>{customer.email}{customer.whatsapp_number ? ` · ${customer.whatsapp_number}` : ""}</p>
-        </div>
-        <div className="customer-profile-hero__tags">
-          <span className={customer.email_consent ? "is-on" : ""}>Email {customer.email_consent ? "on" : "off"}</span>
-          <span className={customer.whatsapp_consent ? "is-on" : ""}>WhatsApp {customer.whatsapp_consent ? "on" : "off"}</span>
-          <span className={customer.phone_call_consent ? "is-on" : ""}>Phone service {customer.phone_call_consent ? "on" : "off"}</span>
-        </div>
-      </section>
+    <div className="admin-page max-w-3xl mx-auto cust">
+      <Link href="/customers" className="inv-link inv-view__back">Customers</Link>
+      <h1>{name}</h1>
+      <CustomerActions key={`${name}|${phone}|${email}`} customer={{ ref: person ? personRef(person) : id, name, phone, email, website: !person, savedId: person?.saved_ids[0] ?? "", invoiceId: person?.invoice_ids[0] ?? "", whatsapp: whatsappNumber(phone) }} />
 
-      <div className="profile-summary-grid mt-6">
-        <section className="surface-card p-5">
-          <p className="eyebrow">Details</p>
-          <dl className="profile-list mt-4">
-            <div><dt>Address</dt><dd>{address || "Not supplied"}</dd></div>
-            <div><dt>Birthday</dt><dd>{customer.own_birthday ? prettyDate(customer.own_birthday) : "Not supplied"}</dd></div>
-            <div><dt>Joined</dt><dd>{dateTime(customer.created_at)}</dd></div>
-            <div><dt>Last sign in</dt><dd>{logins[0] ? dateTime(logins[0].created_at) : "Not recorded"}</dd></div>
-          </dl>
-        </section>
-        <section className="surface-card p-5">
-          <p className="eyebrow">At a glance</p>
-          <dl className="profile-metrics mt-4">
-            <div><dt>Circle</dt><dd>{circle.length}</dd></div>
-            <div><dt>Orders</dt><dd>{orders.length}</dd></div>
-            <div><dt>Messages</dt><dd>{messages.length}</dd></div>
-            <div><dt>WhatsApp tasks</dt><dd>{whatsapp.filter((task: any) => task.status === "pending").length}</dd></div>
-          </dl>
-        </section>
-        <section className="surface-card p-5">
-          <p className="eyebrow">Hazel&apos;s notes</p>
-          <p className="mt-4 text-sm text-creamSoft whitespace-pre-wrap">{customer.notes || "No customer notes yet."}</p>
-        </section>
-      </div>
+      {money && money.invoices > 0 && (
+        <dl className="surface-card cust-money">
+          <div><dt>Paid</dt><dd>{formatRand(money.paid_cents)}</dd></div>
+          <div className={money.owed_cents > 0 ? "is-owing" : ""}><dt>Still owes</dt><dd>{formatRand(money.owed_cents)}</dd></div>
+        </dl>
+      )}
 
-      <section className="mt-8">
-        <div className="section-heading"><div><p className="eyebrow">People and dates</p><h2>Their Circle</h2></div><span>{signedCircle.length}</span></div>
-        {signedCircle.length === 0 ? <div className="surface-card surface-card--empty p-8 text-center">No saved dates yet.</div> : (
-          <div className="profile-circle-grid">
-            {signedCircle.map((member: any) => (
-              <article className="surface-card profile-circle-card" key={member.id}>
-                {member.photos[0] && <img src={member.photos[0]} alt="" />}
-                <div className="p-5">
-                  <p className="eyebrow">{member.relationship_to_customer || "Someone special"}</p>
-                  <h3>{member.person_name}</h3>
-                  <p>{member.occasion_type} · {prettyDate(member.occasion_date)}</p>
-                  <span className="profile-pill">{member.recurring_yearly ? "Repeats yearly" : "One time"}</span>
-                  {member.notes && <p className="mt-3 text-sm text-muted whitespace-pre-wrap">{member.notes}</p>}
-                  {member.photos.length > 1 && <p className="mt-2 text-xs text-muted">{member.photos.length} saved pictures</p>}
-                </div>
-              </article>
+      {facts.length > 0 && (
+        <dl className="surface-card cust-facts">{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+      )}
+
+      {site && site.orders.length > 0 && (
+        <section><h2>Orders</h2>
+          <ul className="cust-list surface-card">
+            {site.orders.map((order: any) => (
+              <li key={order.id}><div>
+                <span className="cust-what"><strong>{order.cake_description || order.cake_flavour || "Cake order"}</strong><small>{order.occasion_date ? `For ${prettyDate(order.occasion_date)}` : day(order.created_at)}</small></span>
+                <span>{STAGES[order.status || "enquiry"] ?? order.status}{order.total_amount_zar != null ? ` · ${formatRand(Math.round(Number(order.total_amount_zar) * 100))}` : ""}</span>
+              </div></li>
             ))}
-          </div>
-        )}
-      </section>
+          </ul>
+        </section>
+      )}
 
-      <section className="mt-8">
-        <div className="section-heading"><div><p className="eyebrow">Kitchen history</p><h2>Orders</h2></div><span>{orders.length}</span></div>
-        <div className="profile-table surface-card">
-          {orders.length === 0 ? <p className="p-8 text-center text-muted">No orders yet.</p> : orders.map((order: any) => (
-            <div className="profile-table__row" key={order.id}>
-              <div><strong>{order.cake_description || order.cake_flavour || "Cake order"}</strong><span>{dateTime(order.created_at)}</span></div>
-              <div><span>{order.status || "enquiry"}</span><strong>{money(order.total_amount_zar)}</strong></div>
-            </div>
-          ))}
-        </div>
-      </section>
+      {invoices.length > 0 && (
+        <section><h2>Invoices</h2>
+          <ul className="cust-list surface-card">
+            {invoices.map((row) => {
+              const owed = Number(row.total_cents) - Number(row.amount_paid_cents);
+              return (
+                <li key={row.id}><a href={`/invoices#invoice-${row.id}`}>
+                  <span className="cust-what"><strong>{invoiceNumber(row.sequence)}</strong><small>{prettyDate(row.issue_date)} · {formatRand(Number(row.total_cents))}</small></span>
+                  <span className={owed > 0 ? "is-owing" : ""}>{owed > 0 ? `Owes ${formatRand(owed)}` : "Paid"}</span>
+                </a></li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
-      <div className="grid lg:grid-cols-2 gap-5 mt-8">
-        <section>
-          <div className="section-heading"><div><p className="eyebrow">Delivery history</p><h2>Messages</h2></div><span>{messages.length}</span></div>
-          <div className="profile-timeline surface-card">
-            {messages.length === 0 ? <p>No message history yet.</p> : messages.slice(0, 20).map((message: any) => (
-              <article key={message.id} className={`is-${message.status}`}>
-                <div><strong>{String(message.reminder_type || "Message").replaceAll("_", " ")}</strong><span>{dateTime(message.sent_at)}</span></div>
-                <p>{message.channel || "email"} · {message.status}</p>
-                {message.error_message && <small>{message.error_message}</small>}
-              </article>
+      {site && site.dates.length > 0 && (
+        <section><h2>Saved dates</h2>
+          <ul className="cust-list surface-card">
+            {site.dates.map((date: any) => (
+              <li key={date.id}><div>
+                <span className="cust-what"><strong>{date.person_name}</strong><small>{[date.occasion_type, date.relationship_to_customer].filter(Boolean).join(" · ")}</small>{date.notes && <small>{date.notes}</small>}
+                  {date.photos.length > 0 && <span className="cust-photos">{date.photos.map((photo: string, index: number) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <a key={photo} href={photo} target="_blank" rel="noreferrer"><img src={photo} alt={`Idea ${index + 1} for ${date.person_name}`} /></a>
+                  ))}</span>}
+                </span>
+                <span>{prettyDate(date.occasion_date)}{date.recurring_yearly ? <small>Every year</small> : null}</span>
+              </div></li>
             ))}
-          </div>
+          </ul>
         </section>
-        <section>
-          <div className="section-heading"><div><p className="eyebrow">Manual service</p><h2>Contact tasks</h2></div><span>{whatsapp.length + calls.length}</span></div>
-          <div className="profile-timeline surface-card">
-            {[...whatsapp.map((task: any) => ({ ...task, channel: "WhatsApp" })), ...calls.map((task: any) => ({ ...task, channel: "Phone call" }))]
-              .sort((a: any, b: any) => String(b.created_at).localeCompare(String(a.created_at)))
-              .slice(0, 20)
-              .map((task: any) => (
-                <article key={`${task.channel}-${task.id}`}>
-                  <div><strong>{task.channel}</strong><span>{task.due_date ? prettyDate(task.due_date) : dateTime(task.created_at)}</span></div>
-                  <p>{String(task.reminder_type || "Reminder").replaceAll("_", " ")} · {task.status}</p>
-                </article>
-              ))}
-            {!whatsapp.length && !calls.length && <p>No contact tasks yet.</p>}
-          </div>
-        </section>
-      </div>
+      )}
+
+      {site && (
+        <details className="surface-card inv-card inv-more">
+          <summary>Reminders and messages</summary>
+          <p className="inv-hint">{reminders ? `Gets reminders by ${reminders}.` : "Has not agreed to reminders by email or WhatsApp."} Joined {day(customer.created_at)}.{site.lastSignIn ? ` Last signed in ${day(site.lastSignIn)}.` : ""}</p>
+          {site.history.length > 0 && (
+            <ul className="cust-list">
+              {site.history.map((entry) => <li key={entry.key}><div><span className="cust-what"><strong>{entry.what}</strong><small>{entry.how}</small></span><span>{day(entry.at)}</span></div></li>)}
+            </ul>
+          )}
+        </details>
+      )}
     </div>
   );
+}
+
+async function readWebsite(sb: ReturnType<typeof supabaseAdmin>, id: string) {
+  const [customer, circle, orders, sent, whatsapp, calls, logins] = await Promise.all([
+    sb.from("customers").select("*").eq("id", id).maybeSingle(),
+    sb.from("circle_members").select("*").eq("customer_id", id).order("occasion_date"),
+    sb.from("orders").select("id, status, occasion_date, created_at, cake_description, cake_flavour, total_amount_zar").eq("customer_id", id).order("created_at", { ascending: false }),
+    sb.from("reminder_log").select("id, reminder_type, channel, status, sent_at").eq("customer_id", id).order("sent_at", { ascending: false }).limit(20),
+    sb.from("whatsapp_reminders_due").select("id, reminder_type, status, created_at").eq("customer_id", id).order("created_at", { ascending: false }).limit(20),
+    sb.from("phone_call_reminders_due").select("id, reminder_type, status, created_at").eq("customer_id", id).order("created_at", { ascending: false }).limit(20),
+    sb.from("customer_login_activity").select("created_at").eq("customer_id", id).order("created_at", { ascending: false }).limit(1),
+  ]);
+  const error = customer.error || circle.error || orders.error;
+  if (error) throw new Error(error.message);
+  if (!customer.data) return null;
+  const dates = await Promise.all((circle.data ?? []).map(async (member: any) => ({
+    ...member,
+    photos: (await Promise.all((member.photo_paths ?? []).map(async (path: string) => (await sb.storage.from("inspiration-photos").createSignedUrl(path, 3600)).data?.signedUrl))).filter(Boolean) as string[],
+  })));
+  const words = (value: unknown) => { const text = String(value || "Message").replaceAll("_", " "); return text.charAt(0).toUpperCase() + text.slice(1); };
+  const history = [
+    ...(sent.data ?? []).map((row: any) => ({ key: `s${row.id}`, what: words(row.reminder_type), how: `${words(row.channel || "email")} · ${row.status}`, at: row.sent_at })),
+    ...(whatsapp.data ?? []).map((row: any) => ({ key: `w${row.id}`, what: words(row.reminder_type), how: `WhatsApp to send · ${row.status}`, at: row.created_at })),
+    ...(calls.data ?? []).map((row: any) => ({ key: `c${row.id}`, what: words(row.reminder_type), how: `Phone call · ${row.status}`, at: row.created_at })),
+  ].filter((row) => row.at).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 20);
+  return { customer: customer.data as any, dates, orders: orders.data ?? [], history, lastSignIn: logins.data?.[0]?.created_at as string | undefined };
 }

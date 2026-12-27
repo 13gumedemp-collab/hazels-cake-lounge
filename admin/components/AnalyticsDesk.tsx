@@ -273,7 +273,7 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
               ))}
             </ul>
           )}
-          {(facts.people ?? []).length > 8 && <p className="an-hint">Showing the 8 who owe the most. See everyone on the Customer Wall.</p>}
+          {(facts.people ?? []).length > 8 && <p className="an-hint">Showing the 8 who owe the most. See everyone under Customers.</p>}
         </section>
       </div>
 
