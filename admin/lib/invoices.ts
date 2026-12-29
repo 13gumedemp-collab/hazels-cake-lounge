@@ -160,7 +160,7 @@ export function parseInvoice(raw: unknown, vatRate = 0): { error: string; field?
   const totals = invoiceTotals(value, vatRate);
   if (totals.subtotal_cents <= 0) return { error: "The invoice total must be more than R 0.00.", field: "item-0-unit_price" };
   if (discount > totals.subtotal_cents) return { error: "The discount cannot be more than the items.", field: "discount" };
-  if (paid > totals.total_cents) return { error: "The deposit cannot be more than the invoice total.", field: "amount_paid" };
+  if (paid > totals.total_cents) return { error: "The amount paid cannot be more than the invoice total.", field: "amount_paid" };
   if (totals.total_cents > MAX_CENTS) return { error: "That total is too large. Check the quantities and prices." };
   return { value, totals };
 }

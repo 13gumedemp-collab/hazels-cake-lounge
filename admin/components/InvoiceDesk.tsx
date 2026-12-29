@@ -51,7 +51,7 @@ const blankTemplate = { open: false, name: "", note: "", taken: false, failed: f
 
 const downloadInvoice = (id: string, number: string) => saveFile(`/api/invoices/${id}/pdf`, `${number}.pdf`);
 
-export default function InvoiceDesk({ invoices, orders, customers, savedCustomers, templates, settings, seller, vatRate, startOrderId, startQuote = null, startCustomer = null }: {
+export default function InvoiceDesk({ invoices, orders, customers, savedCustomers, templates, settings, seller: sellerNow, vatRate: vatNow, startOrderId, startQuote = null, startCustomer = null }: {
   invoices: InvoiceRow[]; orders: InvoiceOrder[]; customers: InvoiceCustomer[]; savedCustomers: SavedCustomer[]; templates: InvoiceTemplate[];
   settings: InvoiceSettings; seller: InvoiceSeller; vatRate: number; startOrderId: string; startQuote?: { description: string; price: string } | null;
   startCustomer?: { pick: string; name: string; email: string; phone: string } | null;
@@ -81,9 +81,13 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
   // What was just done here, shown at once while the list is read again.
   const [added, setAdded] = useState<InvoiceRow[]>([]);
   const [voided, setVoided] = useState<string[]>([]);
-  const [payments, setPayments] = useState<Record<string, { balance_cents: number; paid_on: string }>>({});
+  const [payments, setPayments] = useState<Record<string, Partial<InvoiceRow>>>({});
   const [paying, setPaying] = useState("");
   const [paidDay, setPaidDay] = useState("");
+  const [paidSum, setPaidSum] = useState("");
+  // A saved invoice being changed: it keeps its number, business details and VAT rate.
+  const [editing, setEditing] = useState<{ id: string; data: SavedView } | null>(null);
+  const seller = editing?.data.seller ?? sellerNow, vatRate = editing?.data.vat_rate ?? vatNow;
   const [show, setShow] = useState<Show>("all");
   const [search, setSearch] = useState("");
   const [voiding, setVoiding] = useState("");
@@ -181,6 +185,7 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
     setFormNote(room.length < added.length ? `An invoice can have up to ${MAX_ITEMS} items, so some were left out.` : "");
   }
   function clearForm() {
+    setEditing(null);
     setForm(blankForm()); setItems([blankItem(nextKey)]); setNextKey(nextKey + 1); setCustomer(""); setEditCustomer(false); setStep(1);
     setRequestId(""); setPickDate(false); setMoreOpen(false); setProblem(null); setFormNote(""); setTemplate(blankTemplate);
   }
@@ -232,6 +237,33 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
     } catch { setListNote("The invoice could not be copied. Check your connection and try again."); }
     finally { setBusy(""); }
   }
+
+  async function editInvoice(row: InvoiceRow) {
+    setBusy(`edit-${row.id}`); setListNote("");
+    try {
+      const response = await fetch(`/api/invoices/${row.id}/view`, { cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) { setListNote(data.error || "The invoice could not be opened. Please try again."); return; }
+      const { value } = data as SavedView;
+      const money = (cents: number) => (cents ? (cents / 100).toFixed(2) : "");
+      const same = (entry: { name: string; email: string }) => entry.name === value.bill_to_name && entry.email === value.bill_to_email;
+      const site = customers.find(same), kept = savedCustomers.find(same);
+      clearForm();
+      setEditing({ id: row.id, data });
+      setForm({
+        ...blankForm(), order_id: value.order_id ?? "", bill_to_name: value.bill_to_name, bill_to_email: value.bill_to_email, bill_to_phone: value.bill_to_phone, bill_to_address: value.bill_to_address,
+        issue_date: value.issue_date, due_date: value.due_date ?? "", discount: money(value.discount_cents), amount_paid: money(value.amount_paid_cents), notes: value.notes,
+      });
+      setCustomer(site ? `site:${site.id}` : kept ? `saved:${kept.id}` : "order");
+      setItems(value.items.map((item, index) => ({ key: nextKey + 1 + index, description: item.description, quantity: String(item.quantity), unit_price: (item.unit_price_cents / 100).toFixed(2) })));
+      setNextKey(nextKey + 1 + value.items.length);
+      setSaved(null);
+      setFormNote(`You are editing ${row.number}. Change what you need, then save it.`);
+      go("new");
+    } catch { setListNote("The invoice could not be opened. Check your connection and try again."); }
+    finally { setBusy(""); }
+  }
+  function stopEditing() { clearForm(); go("saved"); }
 
   const raw = { ...form, items: items.map(({ description, quantity, unit_price }) => ({ description, quantity, unit_price })) };
   const parsed = parseInvoice(raw, vatRate);
@@ -305,6 +337,30 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
       const result = await response.json().catch(() => ({}));
       return result.error || "The customer's details were not saved for next time.";
     } catch { return "The customer's details were not saved for next time."; }
+  }
+
+  async function saveChanges() {
+    if (busy || !editing || "error" in parsed) return;
+    const { id, data } = editing, { value, totals } = parsed;
+    const number = list.find((row) => row.id === id)?.number ?? data.number;
+    setBusy("save"); setProblem(null);
+    try {
+      const response = await fetch(`/api/invoices/${id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...raw, opened: { total_cents: data.totals.total_cents, amount_paid_cents: data.totals.amount_paid_cents } }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) { setProblem({ text: result.error || "The invoice was not changed. Please try again." }); return; }
+      setPayments((all) => ({ ...all, [id]: {
+        bill_to_name: value.bill_to_name, issue_date: value.issue_date, due_date: value.due_date ?? "", total_cents: totals.total_cents, balance_cents: totals.balance_cents, paid_on: result.paid_on ?? "",
+      } }));
+      clearForm(); setSearch(""); setShow("all");
+      go("saved", true);
+      openInvoice(id);
+      setListNote([`${number} is updated. If the customer already has it, download it and send it again.`, await rememberCustomer()].filter(Boolean).join(" "));
+      router.refresh();
+    } catch { setProblem({ text: "The changes may not have been saved. Check your connection and try again." }); }
+    finally { setBusy(""); }
   }
 
   async function save() {
@@ -391,18 +447,19 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
     finally { setBusy(""); }
   }
 
-  async function markPaid(row: InvoiceRow, paid: boolean) {
+  async function savePayment(row: InvoiceRow) {
     setBusy(`paid-${row.id}`); setListNote("");
     try {
       const response = await fetch(`/api/invoices/${row.id}/paid`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(paid ? { paid, on: paidDay } : { paid }),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount: paidSum, on: paidDay }),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) { setListNote(result.error || "The invoice was not changed."); return; }
-      setPayments((all) => ({ ...all, [row.id]: { balance_cents: row.total_cents - result.amount_paid_cents, paid_on: result.paid_on ?? "" } }));
+      setPayments((all) => ({ ...all, [row.id]: { ...all[row.id], balance_cents: row.total_cents - result.amount_paid_cents, paid_on: result.paid_on ?? "" } }));
       setPaying("");
       setViewRound((round) => round + 1);
-      setListNote(paid ? `${row.number} is marked as paid.` : `${row.number} is no longer marked as paid.`);
+      const left = row.total_cents - result.amount_paid_cents;
+      setListNote(left ? `Saved. ${formatRand(left)} is still owed on ${row.number}.` : `${row.number} is paid in full.`);
       router.refresh();
     } catch { setListNote("The invoice was not changed. Check your connection and try again."); }
     finally { setBusy(""); }
@@ -438,9 +495,9 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
     return (
       <div className="inv">
         <h2 ref={heading} tabIndex={-1} className="inv-title">Check the invoice</h2>
-        <InvoicePreview seller={seller} value={parsed.value} totals={parsed.totals} vatRate={vatRate} />
+        <InvoicePreview seller={seller} value={parsed.value} totals={parsed.totals} vatRate={vatRate} number={editing ? list.find((row) => row.id === editing.id)?.number ?? editing.data.number : undefined} />
         {!seller.payment_details && <p className="inv-note">No bank details yet. Add them under Set-up so customers know how to pay.</p>}
-        {template.open ? (
+        {editing ? null : template.open ? (
           <form className="surface-card inv-card" onSubmit={(event) => { event.preventDefault(); void saveTemplate(); }}>
             <label className="inv-field"><span>Template name</span><input value={template.name} maxLength={60} placeholder="For example: Birthday cake with topper" onChange={(event) => setTemplate((current) => ({ ...current, name: event.target.value, taken: false, note: "" }))} /></label>
             <p className="inv-hint">Saves the items and prices, not the customer.</p>
@@ -457,7 +514,7 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
           {problemLine}
           <div className="inv-bar__row">
             <button type="button" className="inv-button inv-button--quiet" disabled={busy === "save"} onClick={() => window.history.back()}>Back and edit</button>
-            <button type="button" className="inv-button" disabled={busy === "save"} onClick={save}>{busy === "save" ? "Saving..." : "Save and download"}</button>
+            <button type="button" className="inv-button" disabled={busy === "save"} onClick={editing ? saveChanges : save}>{busy === "save" ? "Saving..." : editing ? "Save changes" : "Save and download"}</button>
           </div>
         </div>
       </div>
@@ -469,7 +526,7 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
     <div className="inv">
       <div role="tablist" aria-label="Invoices" className="inv-tabs">
         {TABS.map((entry) => (
-          <button key={entry.view} type="button" role="tab" id={`inv-tab-${entry.view}`} aria-selected={tab === entry.view} aria-controls="inv-panel" onClick={() => go(entry.view)}>{entry.label}</button>
+          <button key={entry.view} type="button" role="tab" id={`inv-tab-${entry.view}`} aria-selected={tab === entry.view} aria-controls="inv-panel" onClick={() => go(entry.view)}>{entry.view === "new" && editing ? "Edit invoice" : entry.label}</button>
         ))}
       </div>
       <div role="tabpanel" id="inv-panel" aria-labelledby={`inv-tab-${tab}`} className="inv">
@@ -493,14 +550,21 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
               </header>
               {listNote && <p role="status" className="inv-note">{listNote}</p>}
               <div className="inv-actions inv-view__main">
-                {kind(row) === "unpaid" && <button type="button" className="inv-button" disabled={busy === `paid-${row.id}`} onClick={() => { setPaidDay(dayFromNow(0)); setVoiding(""); setDeleting(""); setPaying(paying === row.id ? "" : row.id); }}>Mark as paid</button>}
-                <button type="button" className={`inv-button ${kind(row) === "unpaid" ? "inv-button--quiet" : ""}`} disabled={busy === `pdf-${row.id}`} onClick={async () => { setBusy(`pdf-${row.id}`); setListNote(await downloadInvoice(row.id, row.number)); setBusy(""); }}>{busy === `pdf-${row.id}` ? "Downloading..." : "Download"}</button>
+                {row.status === "issued" && <button type="button" className={`inv-button ${kind(row) === "paid" ? "inv-button--quiet" : ""}`} aria-expanded={paying === row.id} onClick={() => { const paid = row.total_cents - row.balance_cents; setPaidSum(paid ? (paid / 100).toFixed(2) : ""); setPaidDay(dayFromNow(0)); setVoiding(""); setDeleting(""); setPaying(paying === row.id ? "" : row.id); }}>Update payment</button>}
+                {row.status === "issued" && <button type="button" className="inv-button inv-button--quiet" disabled={busy === `edit-${row.id}`} onClick={() => editInvoice(row)}>{busy === `edit-${row.id}` ? "Opening..." : "Edit"}</button>}
+                <button type="button" className={`inv-button ${kind(row) === "paid" ? "" : "inv-button--quiet"}`} disabled={busy === `pdf-${row.id}`} onClick={async () => { setBusy(`pdf-${row.id}`); setListNote(await downloadInvoice(row.id, row.number)); setBusy(""); }}>{busy === `pdf-${row.id}` ? "Downloading..." : "Download"}</button>
               </div>
               {paying === row.id && (
-                <div role="group" aria-label={`Mark ${row.number} as paid`} className="inv-confirm">
+                <div role="group" aria-label={`Payment on ${row.number}`} className="inv-confirm">
+                  <div className="inv-field"><span>How much have they paid so far?</span><MoneyInput aria-label="Paid so far" value={paidSum} onChange={setPaidSum} /></div>
+                  <div className="inv-actions">
+                    <button type="button" className="inv-button inv-button--quiet" onClick={() => setPaidSum((Math.round(row.total_cents / 2) / 100).toFixed(2))}>Half</button>
+                    <button type="button" className="inv-button inv-button--quiet" onClick={() => setPaidSum((row.total_cents / 100).toFixed(2))}>All of it</button>
+                  </div>
+                  <p aria-live="polite">{(toCents(paidSum) ?? 0) > row.total_cents ? `That is more than the invoice total of ${formatRand(row.total_cents)}.` : <>Still owed: <strong>{formatRand(row.total_cents - (toCents(paidSum) ?? 0))}</strong></>}</p>
                   <div className="inv-field"><span>Paid on</span><BrandDate label="Paid on" value={paidDay} max={dayFromNow(0)} onChange={setPaidDay} /></div>
                   <div className="inv-actions">
-                    <button type="button" className="inv-button" disabled={busy === `paid-${row.id}` || !paidDay} onClick={() => markPaid(row, true)}>{busy === `paid-${row.id}` ? "Saving..." : "Yes, it is paid"}</button>
+                    <button type="button" className="inv-button" disabled={busy === `paid-${row.id}` || !paidDay || (toCents(paidSum) ?? 0) > row.total_cents} onClick={() => savePayment(row)}>{busy === `paid-${row.id}` ? "Saving..." : "Save payment"}</button>
                     <button type="button" className="inv-button inv-button--quiet" onClick={() => setPaying("")}>Cancel</button>
                   </div>
                 </div>
@@ -511,7 +575,6 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
               <section className="inv-view__more" aria-label="Other options">
                 <p className="inv-hint">Other options</p>
                 <div className="inv-view__links">
-                  {kind(row) === "paid" && <button type="button" className="inv-link" disabled={busy === `paid-${row.id}`} onClick={() => markPaid(row, false)}>Mark as not paid</button>}
                   <button type="button" className="inv-link" disabled={busy === `copy-${row.id}`} onClick={() => copyInvoice(row)}>Make a copy</button>
                   {row.status === "issued" && <button type="button" className="inv-link" onClick={() => { setPaying(""); setDeleting(""); setVoiding(voiding === row.id ? "" : row.id); }}>Void</button>}
                   <button type="button" className="inv-link inv-link--bad" onClick={() => { setPaying(""); setVoiding(""); setDeleting(deleting === row.id ? "" : row.id); }}>Delete</button>
@@ -552,7 +615,7 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
             <h2 ref={heading} tabIndex={-1} className="sr-only">Saved invoices</h2>
             {saved && (
               <section className="inv-note inv-saved" role="status">
-                <p>{saved.already ? `${saved.number} was already saved by your earlier try. If you changed anything after that, void it and make a new one.` : saved.warnings.length ? `${saved.number} is saved.` : `${saved.number} is saved. Your download has started.`}</p>
+                <p>{saved.already ? `${saved.number} was already saved by your earlier try. If you changed anything after that, open it and press Edit.` : saved.warnings.length ? `${saved.number} is saved.` : `${saved.number} is saved. Your download has started.`}</p>
                 {saved.warnings.map((warning) => <p key={warning} className="inv-problem">{warning}</p>)}
               </section>
             )}
@@ -582,8 +645,8 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
         )}
 
         {tab === "new" && (
-          <form className="inv" onSubmit={openPreview} aria-label="Create an invoice" noValidate>
-            <h2 ref={heading} tabIndex={-1} className="sr-only">New invoice</h2>
+          <form className="inv" onSubmit={openPreview} aria-label={editing ? "Edit the invoice" : "Create an invoice"} noValidate>
+            <h2 ref={heading} tabIndex={-1} className="sr-only">{editing ? "Edit invoice" : "New invoice"}</h2>
             {formNote && <p role="status" className="inv-note">{formNote}</p>}
             <p className="inv-progress" aria-live="polite">Step {step} of 3</p>
             {step === 1 && <section className="surface-card inv-card">
@@ -647,7 +710,7 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
             {step === 3 && <section className="surface-card inv-card">
               <h3>Payment</h3>
               <div className="inv-grid inv-grid--two">
-                <label className="inv-field"><span>Deposit</span><MoneyInput {...bad("amount_paid")} value={form.amount_paid} onChange={(value) => set("amount_paid", value)} /></label>
+                <label className="inv-field"><span>{editing ? "Paid so far" : "Deposit"}</span><MoneyInput {...bad("amount_paid")} value={form.amount_paid} onChange={(value) => set("amount_paid", value)} /></label>
                 <div className="inv-field"><span>Payment due</span>
                   <BrandSelect label="Payment due" searchable={false} value={pickDate || !dueListed ? "pick" : form.due_date} options={[...dueChoices, { value: "pick", label: "Pick a date" }]} onChange={(value) => { setPickDate(value === "pick"); if (value !== "pick") set("due_date", value); }} />
                   {(pickDate || !dueListed) && <BrandDate label="Payment due date" field="due_date" invalid={problem?.field === "due_date"} describedBy={problem?.field === "due_date" ? "invoice-problem" : undefined} min={form.issue_date} value={form.due_date} onChange={(value) => set("due_date", value)} clearable />}
@@ -677,6 +740,7 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
                 ) : <span />}
                 {step > 1
                   ? <button type="button" className="inv-button inv-button--quiet" onClick={stepBack}>Back</button>
+                  : editing ? <button type="button" className="inv-button inv-button--quiet inv-bar__clear" onClick={stopEditing}>Stop editing</button>
                   : dirty ? <button type="button" className="inv-button inv-button--quiet inv-bar__clear" onClick={clearForm}>Start again</button> : null}
                 <button type="submit" className="inv-button">{step < 3 ? "Next" : "Preview invoice"}</button>
               </div>

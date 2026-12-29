@@ -161,7 +161,7 @@ export function summary(facts: Facts, range: Range) {
   const left = (row: InvoiceFact) => Math.max(0, row.total - row.paid);
   const done = invoices.filter((row) => left(row) === 0);
   const late = invoices.filter((row) => left(row) > 0 && row.due && row.due < facts.today);
-  const waits = facts.invoices.filter((row) => row.status !== "void" && row.paidOn && within(row.paidOn, range)).map((row) => Math.max(0, daysBetween(row.day, row.paidOn) - 1));
+  const waits = facts.invoices.filter((row) => row.status !== "void" && row.paid >= row.total && row.paidOn && within(row.paidOn, range)).map((row) => Math.max(0, daysBetween(row.day, row.paidOn) - 1));
   const came = facts.invoices.filter((row) => row.status !== "void").reduce((sum, row) => sum + (within(row.day, range) ? row.first : 0) + (within(row.paidOn, range) ? row.later : 0), 0) / 100;
   const emails = emailsOut(inRange(facts.sent, range));
   const bad = emails.filter(isProblem).length;
