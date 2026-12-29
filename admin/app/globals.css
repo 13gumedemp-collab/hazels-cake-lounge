@@ -1694,3 +1694,10 @@ html.theme-dark .admin-sidebar { background: var(--d-card, #1c1813); }
 .home-owed { padding: 1.6rem 1.4rem; }
 .home-owed p, .home-owed small { color: var(--b-soft); font-size: 1rem; }
 .home-owed strong { display: block; margin: 0.2rem 0 0.35rem; color: var(--b-text); font-family: var(--font-fraunces), Georgia, serif; font-size: clamp(2.4rem, 9vw, 3.4rem); font-weight: 500; line-height: 1.1; }
+.home-todo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.7rem; }
+.home-todo a { display: grid; align-content: start; gap: 0.15rem; padding: 0.9rem 1rem; border-radius: 16px; line-height: 1.3; }
+.home-todo a:hover { border-color: var(--b-gold); }
+.home-todo a:focus-visible { outline: 2px solid var(--b-gold); outline-offset: 2px; }
+.home-todo strong { color: var(--b-gold); font-family: var(--font-fraunces), Georgia, serif; font-size: 1.6rem; font-weight: 500; }
+.home-todo span { color: var(--b-soft); font-size: 0.92rem; overflow-wrap: anywhere; }
+.home-todo .is-none strong { color: var(--b-soft); }
