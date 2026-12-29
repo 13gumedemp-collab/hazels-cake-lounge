@@ -63,7 +63,7 @@ export default function WebsiteFigures({ range, before, buckets, onDays }: { ran
   return (
     <div className={loading ? "an-website is-loading" : "an-website"}>
       <div className="an-tiles">
-        <Tile label="Visitors" value={whole(now.visitors)} change={<Change now={now.visitors} before={then?.visitors} />} note="Counted once a day, so the same person on two days is two" />
+        <Tile label="Visitors" value={whole(now.visitors)} change={<Change now={now.visitors} before={then?.visitors} />} note="Someone who comes on two days counts twice" />
         <Tile label="Visits" value={whole(now.visits)} change={<Change now={now.visits} before={then?.visits} />} />
         <Tile label="Pages opened" value={whole(now.views)} change={<Change now={now.views} before={then?.views} />} note={now.visits ? `${(now.views / now.visits).toFixed(1)} in each visit` : undefined} />
         <Tile label="Time in each visit" value={average(now) === null ? "None yet" : duration(average(now) as number)} change={<Change now={average(now)} before={then ? average(then) : null} />} />

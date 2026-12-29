@@ -1709,3 +1709,8 @@ html.theme-dark .admin-sidebar { background: var(--d-card, #1c1813); }
 .pay-choice input:checked + span { border-color: var(--b-gold); background: var(--b-tint); box-shadow: inset 0 0 0 1px var(--b-gold); font-weight: 600; }
 .pay-choice input:focus-visible + span { outline: 3px solid var(--b-gold); outline-offset: 2px; }
 .pay > .inv-button { justify-self: start; }
+@media (max-width: 460px) {
+  .home-todo { gap: 0.5rem; }
+  .home-todo a { padding: 0.8rem 0.65rem; }
+  .home-todo span { font-size: 0.84rem; }
+}
