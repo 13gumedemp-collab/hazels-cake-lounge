@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import CustomerActions from "@/components/CustomerActions";
+import PayForm from "@/components/PayForm";
 import { readBook, realEmail, whatsappNumber } from "@/lib/customerBook";
 import { findPerson, personRef } from "@/lib/customerMoney";
 import { UUID } from "@/lib/invoiceStore";
@@ -18,7 +19,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   if (!UUID.test(id.replace(/^i-/, ""))) notFound();
   const sb = supabaseAdmin();
-  const { people } = await readBook(sb);
+  const { people, owedInvoices } = await readBook(sb);
 
   const found = id.startsWith("i-") ? findPerson(people, id) : {};
   if (found.site) redirect(`/customers/${found.site}`);
@@ -54,6 +55,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           <div className={money.owed_cents > 0 ? "is-owing" : ""}><dt>Still owes</dt><dd>{formatRand(money.owed_cents)}</dd></div>
         </dl>
       )}
+      {money && money.owed_cents > 0 && <div className="surface-card cust-pay"><PayForm invoices={owedInvoices(money.invoice_ids)} /></div>}
 
       {facts.length > 0 && (
         <dl className="surface-card cust-facts">{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>

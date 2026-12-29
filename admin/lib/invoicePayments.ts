@@ -20,3 +20,17 @@ export function nextPayment(now: PaymentState, paidCents: number, totalCents: nu
   if (paidCents >= totalCents && !paid_on) return { amount_paid_cents: paidCents, paid_before_cents: paidCents, paid_on: day };
   return { amount_paid_cents: paidCents, paid_before_cents, paid_on };
 }
+
+export interface OwedInvoice { id: string; number: string; total_cents: number; paid_cents: number }
+
+/** Shares one payment over what someone owes, first invoice first. Null if it is nothing, or more than they owe. */
+export function sharePayment(invoices: OwedInvoice[], amountCents: number): { id: string; paid_cents: number }[] | null {
+  const owed = invoices.reduce((sum, row) => sum + Math.max(0, row.total_cents - row.paid_cents), 0);
+  if (!Number.isSafeInteger(amountCents) || amountCents <= 0 || amountCents > owed) return null;
+  let left = amountCents;
+  return invoices.flatMap((row) => {
+    const part = Math.min(left, Math.max(0, row.total_cents - row.paid_cents));
+    left -= part;
+    return part ? [{ id: row.id, paid_cents: row.paid_cents + part }] : [];
+  });
+}

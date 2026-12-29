@@ -1,4 +1,5 @@
 import Link from "next/link";
+import WhoOwes from "@/components/WhoOwes";
 import { readBook } from "@/lib/customerBook";
 import { personRef } from "@/lib/customerMoney";
 import { formatRand } from "@/lib/invoices";
@@ -29,9 +30,10 @@ export default async function Home() {
     { label: "Reminders to send", value: reminders, href: "/reminders" },
   ].filter((row) => row.value !== null);
   const owing = book ? [
-    ...book.website.map((person) => ({ ref: person.id, name: person.full_name, owed: book.people.byWebsite.get(person.id)?.owed_cents ?? 0 })),
-    ...book.people.others.map((person) => ({ ref: personRef(person), name: person.name, owed: person.owed_cents })),
-  ].filter((person) => person.owed > 0).sort((a, b) => b.owed - a.owed || a.name.localeCompare(b.name)) : [];
+    ...book.website.map((person) => ({ ref: person.id, name: person.full_name, money: book.people.byWebsite.get(person.id) })),
+    ...book.people.others.map((person) => ({ ref: personRef(person), name: person.name, money: person })),
+  ].map(({ ref, name, money }) => ({ ref, name, owed: money?.owed_cents ?? 0, invoices: book.owedInvoices(money?.invoice_ids ?? []) }))
+    .filter((person) => person.owed > 0).sort((a, b) => b.owed - a.owed || a.name.localeCompare(b.name)) : [];
   const total = owing.reduce((sum, person) => sum + person.owed, 0);
 
   return (
@@ -49,15 +51,7 @@ export default async function Home() {
               {todo.map((row) => <Link key={row.label} href={row.href} className={`surface-card ${row.value ? "" : "is-none"}`}><strong>{row.value}</strong><span>{row.label}</span></Link>)}
             </nav>
           )}
-          {owing.length > 0 && (
-            <section><h2>Who owes</h2>
-              <ul className="cust-list surface-card">
-                {owing.map((person) => (
-                  <li key={person.ref}><Link href={`/customers/${person.ref}`}><strong>{person.name}</strong><span className="is-owing">{formatRand(person.owed)}</span></Link></li>
-                ))}
-              </ul>
-            </section>
-          )}
+          <WhoOwes people={owing.map(({ ref, name, invoices }) => ({ ref, name, invoices }))} />
         </>
       )}
     </div>

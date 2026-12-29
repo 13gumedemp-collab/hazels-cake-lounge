@@ -2,6 +2,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { invoicePeople, type BilledRow } from "@/lib/customerMoney";
 import { CUSTOMER_PREFIX, readCustomers } from "@/lib/invoiceCustomers";
+import type { OwedInvoice } from "@/lib/invoicePayments";
+import { invoiceNumber } from "@/lib/invoices";
 
 const CLOSED = ["completed", "cancelled"];
 export interface BookOrder { id: string; status: string | null; occasion_date: string | null; created_at: string }
@@ -25,10 +27,15 @@ export async function readBook(sb: SupabaseClient) {
   const [customers, saved, invoices] = await Promise.all([
     sb.from("customers").select("id, full_name, email, whatsapp_number, orders ( id, status, occasion_date, created_at )").order("full_name").limit(1000),
     sb.from("app_settings").select("key, value").like("key", `${CUSTOMER_PREFIX}%`),
-    sb.from("invoices").select("id, issue_date, bill_to_name, bill_to_email, bill_to_phone, total_cents, amount_paid_cents, status").neq("status", "void").order("issue_date", { ascending: false }).limit(1000),
+    sb.from("invoices").select("id, sequence, issue_date, bill_to_name, bill_to_email, bill_to_phone, total_cents, amount_paid_cents, status").neq("status", "void").order("issue_date", { ascending: false }).limit(1000),
   ]);
   const error = customers.error || saved.error || invoices.error;
   if (error) throw new Error(error.message);
   const website = (customers.data ?? []) as { id: string; full_name: string; email: string; whatsapp_number: string | null; orders: BookOrder[] }[];
-  return { website, people: invoicePeople(website, readCustomers(saved.data ?? []), (invoices.data ?? []) as BilledRow[]) };
+  const rows = (invoices.data ?? []) as (BilledRow & { id: string; sequence: number })[];
+  // What is not paid yet on these invoices, oldest first.
+  const owedInvoices = (ids: string[]): OwedInvoice[] => rows.filter((row) => ids.includes(row.id) && Number(row.total_cents) > Number(row.amount_paid_cents))
+    .sort((a, b) => a.sequence - b.sequence)
+    .map((row) => ({ id: row.id, number: invoiceNumber(row.sequence), total_cents: Number(row.total_cents), paid_cents: Number(row.amount_paid_cents) }));
+  return { website, people: invoicePeople(website, readCustomers(saved.data ?? []), rows), owedInvoices };
 }

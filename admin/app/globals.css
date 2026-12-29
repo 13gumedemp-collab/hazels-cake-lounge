@@ -1692,3 +1692,20 @@ html.theme-dark .admin-sidebar { background: var(--d-card, #1c1813); }
 .home-todo strong { color: var(--b-gold); font-family: var(--font-fraunces), Georgia, serif; font-size: 1.6rem; font-weight: 500; }
 .home-todo span { color: var(--b-soft); font-size: 0.92rem; overflow-wrap: anywhere; }
 .home-todo .is-none strong { color: var(--b-soft); }
+
+/* Who owes, and saving what they paid */
+.owes-name { display: flex; align-items: center; justify-content: space-between; gap: 0.3rem 1rem; width: 100%; min-height: 58px; padding: 0.8rem 1.1rem; color: var(--b-text); font: inherit; line-height: 1.4; text-align: left; cursor: pointer; }
+.owes-name:hover { background: var(--b-tint); }
+.owes-name:focus-visible { outline: 2px solid var(--b-gold); outline-offset: -2px; }
+.owes-pay { padding: 0.3rem 1.1rem 0.9rem; }
+.owes-pay > .inv-link { display: inline-flex; align-items: center; justify-self: start; padding: 0; }
+.cust-pay { padding: 1.1rem; }
+.pay { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; max-width: 26rem; }
+.pay-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.pay-choice legend { margin-bottom: 0.45rem; padding: 0; color: var(--b-soft); font-size: 0.95rem; }
+.pay-choice label { position: relative; cursor: pointer; }
+.pay-choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.pay-choice span { display: grid; place-items: center; min-height: 48px; border: 1px solid var(--b-line); border-radius: 12px; color: var(--b-text); }
+.pay-choice input:checked + span { border-color: var(--b-gold); background: var(--b-tint); box-shadow: inset 0 0 0 1px var(--b-gold); font-weight: 600; }
+.pay-choice input:focus-visible + span { outline: 3px solid var(--b-gold); outline-offset: 2px; }
+.pay > .inv-button { justify-self: start; }
