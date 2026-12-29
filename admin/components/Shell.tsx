@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NAV } from "@/lib/nav";
 import Icon from "./Icon";
 import NotificationBell from "./NotificationBell";
@@ -16,7 +16,13 @@ const PHONE = pick(["/invoices", "/expenses", "/orders", "/customers"]);
 export default function Shell({ counts, children }: { counts: Record<string, number>; children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [collapsed, setCollapsed] = useState(false);
+  // The sidebar is a slim strip that opens over the page while the mouse is on it (or
+  // the keyboard is in it). The button in the top bar keeps it open.
+  const [collapsed, setCollapsed] = useState(true);
+  const [over, setOver] = useState(false);
+  const wait = useRef<number | undefined>(undefined);
+  const peek = (open: boolean) => { window.clearTimeout(wait.current); wait.current = window.setTimeout(() => setOver(open), open ? 90 : 180); };
+  const slim = collapsed && !over;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -24,12 +30,12 @@ export default function Shell({ counts, children }: { counts: Record<string, num
   // Read the stored width once, before enabling transitions, so the sidebar
   // never animates on first paint or on page navigation.
   useEffect(() => {
-    setCollapsed(localStorage.getItem("hcl_sidebar_collapsed") === "1");
+    setCollapsed(localStorage.getItem("hcl_sidebar_open") !== "1");
     const id = requestAnimationFrame(() => setReady(true));
-    return () => cancelAnimationFrame(id);
+    return () => { cancelAnimationFrame(id); window.clearTimeout(wait.current); };
   }, []);
   useEffect(() => {
-    if (ready) localStorage.setItem("hcl_sidebar_collapsed", collapsed ? "1" : "0");
+    if (ready) localStorage.setItem("hcl_sidebar_open", collapsed ? "0" : "1");
   }, [collapsed, ready]);
   useEffect(() => { setMobileOpen(false); }, [pathname]);
 
@@ -53,10 +59,10 @@ export default function Shell({ counts, children }: { counts: Record<string, num
 
   const SidebarInner = (
     <>
-      <div className={`px-5 py-6 ${collapsed ? "lg:px-0 lg:justify-center" : ""}`}>
-      <div className={`sidebar-wordmark ${collapsed ? "sidebar-wordmark--compact" : ""}`}>
-        {/* Collapsed, the rail shows the round logo, the brand's one mark. */}
-        {collapsed ? <img className="sidebar-wordmark__logo" src="/icon-192.png" alt="Hazel's Cake Lounge" width={38} height={38} /> : <><strong>Hazel&apos;s</strong><em>Cake Lounge</em></>}
+      <div className={`px-5 py-6 ${slim ? "lg:px-0 lg:justify-center" : ""}`}>
+      <div className={`sidebar-wordmark ${slim ? "sidebar-wordmark--compact" : ""}`}>
+        {/* Closed, the rail shows the round logo, the brand's one mark. */}
+        {slim ? <img className="sidebar-wordmark__logo" src="/icon-192.png" alt="Hazel's Cake Lounge" width={38} height={38} /> : <><strong>Hazel&apos;s</strong><em>Cake Lounge</em></>}
         </div>
       </div>
 
@@ -70,17 +76,17 @@ export default function Shell({ counts, children }: { counts: Record<string, num
                   <Link
                     key={item.href}
                     href={item.href}
-                    title={collapsed ? item.label : undefined}
+                    title={slim ? item.label : undefined}
                     className={`group relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors duration-200 ${
                       on ? "bg-gold/10 text-gold" : "text-creamSoft hover:text-cream hover:bg-white/[0.04]"
-                    } ${collapsed ? "lg:justify-center" : ""} ${index === 0 ? "sidebar-main" : ""}`}
+                    } ${slim ? "lg:justify-center" : ""} ${index === 0 ? "sidebar-main" : ""}`}
                   >
                     <span className={`absolute left-0 top-1/2 -translate-y-1/2 w-[3px] rounded-r bg-gold transition-[height,opacity] duration-300 ease-cinematic ${on ? "h-6 opacity-100" : "h-0 opacity-0"}`} />
                     <Icon name={item.icon} className="w-5 h-5 shrink-0" />
-                    <span className={`flex-1 whitespace-nowrap transition-all duration-300 ${collapsed ? "lg:opacity-0 lg:w-0 lg:overflow-hidden" : "opacity-100"}`}>{item.label}</span>
+                    <span className={`flex-1 whitespace-nowrap transition-all duration-300 ${slim ? "lg:opacity-0 lg:w-0 lg:overflow-hidden" : "opacity-100"}`}>{item.label}</span>
                     {n > 0 && (
-                      <span className={`min-w-[20px] h-5 px-1.5 rounded-full bg-gold/20 text-gold text-[11px] grid place-items-center ${collapsed ? "lg:absolute lg:top-1 lg:right-1 lg:min-w-0 lg:w-2 lg:h-2 lg:p-0" : ""}`}>
-                        <span className={collapsed ? "lg:hidden" : ""}>{n}</span>
+                      <span className={`min-w-[20px] h-5 px-1.5 rounded-full bg-gold/20 text-gold text-[11px] grid place-items-center ${slim ? "lg:absolute lg:top-1 lg:right-1 lg:min-w-0 lg:w-2 lg:h-2 lg:p-0" : ""}`}>
+                        <span className={slim ? "lg:hidden" : ""}>{n}</span>
                       </span>
                     )}
                   </Link>
@@ -93,12 +99,12 @@ export default function Shell({ counts, children }: { counts: Record<string, num
             type="button"
             onClick={() => setMoreOpen((open) => !open)}
             aria-expanded={moreOpen}
-            title={collapsed ? "More" : undefined}
-            className={`group relative w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-creamSoft hover:text-cream hover:bg-white/[0.04] transition-colors duration-200 ${collapsed ? "lg:justify-center" : ""}`}
+            title={slim ? "More" : undefined}
+            className={`group relative w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-creamSoft hover:text-cream hover:bg-white/[0.04] transition-colors duration-200 ${slim ? "lg:justify-center" : ""}`}
           >
             <Icon name="more" className="w-5 h-5 shrink-0" />
-            <span className={`flex-1 text-left whitespace-nowrap transition-all duration-300 ${collapsed ? "lg:opacity-0 lg:w-0 lg:overflow-hidden" : "opacity-100"}`}>More</span>
-            <span aria-hidden="true" className={`sidebar-chevron ${moreOpen ? "is-open" : ""} ${collapsed ? "lg:hidden" : ""}`} />
+            <span className={`flex-1 text-left whitespace-nowrap transition-all duration-300 ${slim ? "lg:opacity-0 lg:w-0 lg:overflow-hidden" : "opacity-100"}`}>More</span>
+            <span aria-hidden="true" className={`sidebar-chevron ${moreOpen ? "is-open" : ""} ${slim ? "lg:hidden" : ""}`} />
             {moreBadge && !moreOpen && <span className="absolute top-2 left-7 w-2 h-2 rounded-full bg-gold" aria-label="Something new under More" />}
           </button>
           {moreOpen && (
@@ -110,17 +116,17 @@ export default function Shell({ counts, children }: { counts: Record<string, num
                   <Link
                     key={item.href}
                     href={item.href}
-                    title={collapsed ? item.label : undefined}
+                    title={slim ? item.label : undefined}
                     className={`group relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors duration-200 ${
                       on ? "bg-gold/10 text-gold" : "text-creamSoft hover:text-cream hover:bg-white/[0.04]"
-                    } ${collapsed ? "lg:justify-center" : ""}`}
+                    } ${slim ? "lg:justify-center" : ""}`}
                   >
                     <span className={`absolute left-0 top-1/2 -translate-y-1/2 w-[3px] rounded-r bg-gold transition-[height,opacity] duration-300 ease-cinematic ${on ? "h-6 opacity-100" : "h-0 opacity-0"}`} />
                     <Icon name={item.icon} className="w-5 h-5 shrink-0" />
-                    <span className={`flex-1 whitespace-nowrap transition-all duration-300 ${collapsed ? "lg:opacity-0 lg:w-0 lg:overflow-hidden" : "opacity-100"}`}>{item.label}</span>
+                    <span className={`flex-1 whitespace-nowrap transition-all duration-300 ${slim ? "lg:opacity-0 lg:w-0 lg:overflow-hidden" : "opacity-100"}`}>{item.label}</span>
                     {n > 0 && (
-                      <span className={`min-w-[20px] h-5 px-1.5 rounded-full bg-gold/20 text-gold text-[11px] grid place-items-center ${collapsed ? "lg:absolute lg:top-1 lg:right-1 lg:min-w-0 lg:w-2 lg:h-2 lg:p-0" : ""}`}>
-                        <span className={collapsed ? "lg:hidden" : ""}>{n}</span>
+                      <span className={`min-w-[20px] h-5 px-1.5 rounded-full bg-gold/20 text-gold text-[11px] grid place-items-center ${slim ? "lg:absolute lg:top-1 lg:right-1 lg:min-w-0 lg:w-2 lg:h-2 lg:p-0" : ""}`}>
+                        <span className={slim ? "lg:hidden" : ""}>{n}</span>
                       </span>
                     )}
                   </Link>
@@ -133,11 +139,11 @@ export default function Shell({ counts, children }: { counts: Record<string, num
 
       <button
         onClick={logout}
-        title={collapsed ? "Log out" : undefined}
-        className={`m-3 flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted hover:text-cream hover:bg-white/[0.04] transition ${collapsed ? "lg:justify-center" : ""}`}
+        title={slim ? "Log out" : undefined}
+        className={`m-3 flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted hover:text-cream hover:bg-white/[0.04] transition ${slim ? "lg:justify-center" : ""}`}
       >
         <Icon name="logout" className="w-5 h-5 shrink-0" />
-        <span className={`whitespace-nowrap transition-all duration-300 ${collapsed ? "lg:opacity-0 lg:w-0 lg:overflow-hidden" : ""}`}>Log out</span>
+        <span className={`whitespace-nowrap transition-all duration-300 ${slim ? "lg:opacity-0 lg:w-0 lg:overflow-hidden" : ""}`}>Log out</span>
       </button>
     </>
   );
@@ -145,7 +151,12 @@ export default function Shell({ counts, children }: { counts: Record<string, num
   return (
     <div className={`admin-app min-h-screen ${padTx} ${collapsed ? "lg:pl-[88px]" : "lg:pl-[280px]"}`}>
       {/* Desktop sidebar */}
-      <aside className={`admin-sidebar hidden lg:flex fixed inset-y-0 left-0 z-40 flex-col ${widthTx} ${collapsed ? "w-[88px]" : "w-[280px]"}`}>
+      <aside
+        onPointerEnter={(event) => { if (event.pointerType === "mouse") peek(true); }}
+        onPointerLeave={() => peek(false)}
+        onFocus={(event) => { if (event.target.matches(":focus-visible")) peek(true); }}
+        onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget) && !event.currentTarget.matches(":hover")) peek(false); }}
+        className={`admin-sidebar hidden lg:flex fixed inset-y-0 left-0 z-40 flex-col overflow-hidden ${widthTx} ${slim ? "w-[88px]" : "w-[280px]"}`}>
         {SidebarInner}
       </aside>
 
@@ -163,7 +174,7 @@ export default function Shell({ counts, children }: { counts: Record<string, num
           <button onClick={() => setMobileOpen(true)} className="lg:hidden min-w-11 min-h-11 grid place-items-center -ml-2 text-gold" aria-label="Open menu">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           </button>
-          <button onClick={() => setCollapsed((c) => !c)} className="hidden lg:grid place-items-center p-2 -ml-2 text-gold hover:text-goldBright transition" aria-label="Toggle sidebar">
+          <button onClick={() => setCollapsed((c) => !c)} className="hidden lg:grid place-items-center p-2 -ml-2 text-gold hover:text-goldBright transition" aria-label={collapsed ? "Keep the menu open" : "Let the menu close"} aria-pressed={!collapsed}>
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></svg>
           </button>
           <div className="hidden md:block border-l border-white/10 pl-3">
