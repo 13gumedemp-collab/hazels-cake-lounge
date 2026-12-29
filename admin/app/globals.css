@@ -1685,3 +1685,7 @@ a.inv-button { display: inline-flex; align-items: center; justify-content: cente
 .cust-facts dd { overflow-wrap: anywhere; white-space: pre-wrap; }
 .inv-tabs button[aria-pressed="true"], html.theme-dark .inv-tabs button[aria-pressed="true"] { background: var(--b-gold); color: var(--b-on-gold); font-weight: 600; }
 @media (max-width: 520px) { .cust-actions .inv-button { flex: 1 1 auto; padding-inline: 0.8rem; } }
+
+/* The menu opens over the page, so it is fully solid in both looks. */
+html:not(.theme-dark) .admin-sidebar { background: linear-gradient(180deg, #fffdf8, #f8f4ec); }
+html.theme-dark .admin-sidebar { background: var(--d-card, #1c1813); }
