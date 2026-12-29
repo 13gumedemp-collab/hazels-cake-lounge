@@ -4,8 +4,8 @@ import { PRICE_GROUPS, type PriceItem } from "@/lib/priceGuide";
 const MEMORY_GROUPS = [
   { price: "R70", note: "Plain and buttermilk rusks", accent: "soft" },
   { price: "R90", note: "All bran and raisin rusks", accent: "soft" },
-  { price: "R250", note: "Butter biscuits, choc chip biscuits and 5 L scones", accent: "gold" },
-  { price: "R300", note: "5 L assorted biscuits, ginger biscuits and jam tarts", accent: "gold" },
+  { price: "R350", note: "5 L of any biscuit, or jam tarts", accent: "gold" },
+  { price: "R280", note: "5 L scones", accent: "gold" },
 ];
 
 function PriceList({ title, items }: { title: string; items: PriceItem[] }) {
@@ -50,7 +50,7 @@ export default function PricingPage() {
             </article>
           ))}
         </div>
-        <p className="pricing-memory__note"><b>Two easy extras:</b> single-flavour biscuits are R125 per 500 g, assorted biscuits are R180 per 1 kg, and 10 L scones are R480.</p>
+        <p className="pricing-memory__note"><b>Small packs:</b> any biscuit is R125 for 500 g and R180 for 1 kg.</p>
       </section>
 
       <div className="pricing-grid mt-4">
