@@ -1689,3 +1689,8 @@ a.inv-button { display: inline-flex; align-items: center; justify-content: cente
 /* The menu opens over the page, so it is fully solid in both looks. */
 html:not(.theme-dark) .admin-sidebar { background: linear-gradient(180deg, #fffdf8, #f8f4ec); }
 html.theme-dark .admin-sidebar { background: var(--d-card, #1c1813); }
+
+/* Home: the one number that matters. */
+.home-owed { padding: 1.6rem 1.4rem; }
+.home-owed p, .home-owed small { color: var(--b-soft); font-size: 1rem; }
+.home-owed strong { display: block; margin: 0.2rem 0 0.35rem; color: var(--b-text); font-family: var(--font-fraunces), Georgia, serif; font-size: clamp(2.4rem, 9vw, 3.4rem); font-weight: 500; line-height: 1.1; }

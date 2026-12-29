@@ -17,31 +17,16 @@ export default function Shell({ counts, children }: { counts: Record<string, num
   const pathname = usePathname();
   const router = useRouter();
   // The sidebar is a slim strip that opens over the page while the mouse is on it (or
-  // the keyboard is in it). The button in the top bar keeps it open.
-  const [collapsed, setCollapsed] = useState(true);
+  // the keyboard is in it).
   const [over, setOver] = useState(false);
   const wait = useRef<number | undefined>(undefined);
   const peek = (open: boolean) => { window.clearTimeout(wait.current); wait.current = window.setTimeout(() => setOver(open), open ? 90 : 180); };
-  const slim = collapsed && !over;
+  const slim = !over;
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [ready, setReady] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
 
-  // Read the stored width once, before enabling transitions, so the sidebar
-  // never animates on first paint or on page navigation.
-  useEffect(() => {
-    setCollapsed(localStorage.getItem("hcl_sidebar_open") !== "1");
-    const id = requestAnimationFrame(() => setReady(true));
-    return () => { cancelAnimationFrame(id); window.clearTimeout(wait.current); };
-  }, []);
-  useEffect(() => {
-    if (ready) localStorage.setItem("hcl_sidebar_open", collapsed ? "0" : "1");
-  }, [collapsed, ready]);
+  useEffect(() => () => window.clearTimeout(wait.current), []);
   useEffect(() => { setMobileOpen(false); }, [pathname]);
-
-  // Transitions only fire for deliberate user toggles, never on mount/nav.
-  const widthTx = ready ? "transition-[width] duration-300 ease-cinematic" : "";
-  const padTx = ready ? "transition-[padding] duration-300 ease-cinematic" : "";
 
   const active = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
   const badge = (key: string | null) => (key && counts[key] ? counts[key] : 0);
@@ -149,14 +134,14 @@ export default function Shell({ counts, children }: { counts: Record<string, num
   );
 
   return (
-    <div className={`admin-app min-h-screen ${padTx} ${collapsed ? "lg:pl-[88px]" : "lg:pl-[280px]"}`}>
+    <div className={"admin-app min-h-screen lg:pl-[88px]"}>
       {/* Desktop sidebar */}
       <aside
         onPointerEnter={(event) => { if (event.pointerType === "mouse") peek(true); }}
         onPointerLeave={() => peek(false)}
         onFocus={(event) => { if (event.target.matches(":focus-visible")) peek(true); }}
         onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget) && !event.currentTarget.matches(":hover")) peek(false); }}
-        className={`admin-sidebar hidden lg:flex fixed inset-y-0 left-0 z-40 flex-col overflow-hidden ${widthTx} ${slim ? "w-[88px]" : "w-[280px]"}`}>
+        className={`admin-sidebar hidden lg:flex fixed inset-y-0 left-0 z-40 flex-col overflow-hidden transition-[width] duration-300 ease-cinematic ${slim ? "w-[88px]" : "w-[280px]"}`}>
         {SidebarInner}
       </aside>
 
@@ -174,10 +159,7 @@ export default function Shell({ counts, children }: { counts: Record<string, num
           <button onClick={() => setMobileOpen(true)} className="lg:hidden min-w-11 min-h-11 grid place-items-center -ml-2 text-gold" aria-label="Open menu">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           </button>
-          <button onClick={() => setCollapsed((c) => !c)} className="hidden lg:grid place-items-center p-2 -ml-2 text-gold hover:text-goldBright transition" aria-label={collapsed ? "Keep the menu open" : "Let the menu close"} aria-pressed={!collapsed}>
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></svg>
-          </button>
-          <div className="hidden md:block border-l border-white/10 pl-3">
+          <div className="hidden md:block border-l lg:border-l-0 border-white/10 pl-3 lg:pl-0">
             <p className="text-[10px] uppercase tracking-[0.22em] text-muted">Workspace</p>
             <p className="text-sm font-medium text-cream">{currentPage}</p>
           </div>
