@@ -42,7 +42,10 @@ function source() {
   if (from === 'qr') return 'QR code';
   let host = '';
   try { host = document.referrer ? new URL(document.referrer).hostname.toLowerCase() : ''; } catch { /* odd address */ }
-  const text = `${from} ${host}`;
+  // Apps often hide where a link was opened, so the app itself or the link's own mark says it.
+  const agent = navigator.userAgent;
+  const app = /Instagram/i.test(agent) || ask.has('igsh') || ask.has('igshid') ? 'instagram' : /FBAN|FBAV|FB_IAB/.test(agent) || ask.has('fbclid') ? 'facebook' : /tiktok|musical_ly|BytedanceWebview/i.test(agent) || ask.has('ttclid') ? 'tiktok' : ask.has('gclid') ? 'google.' : '';
+  const text = `${from} ${host} ${app}`;
   const known = [[/instagram/, 'Instagram'], [/facebook|fb\.|messenger/, 'Facebook'], [/whatsapp|wa\.me/, 'WhatsApp'], [/tiktok/, 'TikTok'], [/youtu/, 'YouTube'], [/google\.|googlequicksearch|^google/, 'Google'], [/bing\./, 'Bing'], [/mail|outlook|email/, 'Email']];
   const hit = known.find(([test]) => test.test(text.trim()));
   if (hit) return hit[1];

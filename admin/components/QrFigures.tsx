@@ -62,7 +62,9 @@ export default function QrFigures({ range, before, buckets, onDays }: { range: R
 
   if (problem && !data) return <p role="alert" className="inv-problem">{problem}</p>;
   if (!data) return <p className="an-hint" role="status">Loading the QR code figures...</p>;
-  const now = pick(data.now, code) as Code, then = pick(data.then, code);
+  const now = pick(data.now, code) as Code, earlier = pick(data.then, code);
+  // Only compare with days on which scans were already being counted.
+  const then = before && now.since && before.from >= now.since ? earlier : null;
   const did = (entry: Code | null, name: string) => entry?.actions[name] ?? 0;
   const average = (entry: Code | null) => (entry && entry.scans ? entry.seconds / entry.scans : null);
   const days = data.now.days.filter((row) => !code || row.source === code);

@@ -68,7 +68,9 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
   const scoped = useMemo(() => (occasion ? { ...facts, orders: facts.orders.filter((row) => row.occasion === occasion), dates: facts.dates.filter((row) => row.occasion === occasion) } : facts), [facts, occasion]);
 
   const range = rangeFor(period, facts.today, first, custom);
-  const before = previousRange(period, range);
+  // Nothing was recorded before the first day, so there is nothing fair to compare with.
+  const earlier = previousRange(period, range);
+  const before = earlier && earlier.from >= first ? earlier : null;
   const grains = allowedGrains(range);
   const auto = grainFor(range);
   const using: Grain = grain !== "auto" && grains.includes(grain) ? grain : grains.includes(auto) ? auto : grains[0];
@@ -99,6 +101,7 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
   const inLine = inOrders.map((value, index) => value + inFirst[index] + inLater[index]);
   const spentLine = tally(spending, buckets, (row) => row.day, (row) => row.cents / 100);
   const upcoming = scoped.orders.filter((row) => row.event >= facts.today && row.status !== "cancelled" && row.status !== "completed");
+  const status = (...wanted: string[]) => scoped.orders.filter((row) => wanted.includes(row.status)).length;
   const collect = countBy(orders.map((row) => (/deliver/i.test(row.collect) ? "Delivery" : /collect/i.test(row.collect) ? "Collection" : "Not chosen yet")));
   const days = WEEKDAYS.map((label) => ({ label, value: orders.filter((row) => row.event && weekdayOf(row.event) === label).length }));
   const against = before ? `${prettyDay(before.from)} to ${prettyDay(before.to)}` : "";
@@ -108,7 +111,7 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
   function downloadFigures() {
     const line = (cells: (string | number)[]) => cells.map((cell) => (/[",\n]/.test(String(cell)) ? `"${String(cell).replace(/"/g, '""')}"` : cell)).join(",");
     const columns: [string, number[]][] = [
-      ["New orders", tally(scoped.orders, buckets, (row) => row.day)], ["Cakes completed", tally(scoped.orders, buckets, (row) => row.done)],
+      ["Orders placed", tally(scoped.orders, buckets, (row) => row.day)], ["Cakes completed", tally(scoped.orders, buckets, (row) => row.done)],
       ["Order value (R)", tally(kept, buckets, (row) => row.day, (row) => row.total ?? 0)], ["Paid (R)", tally(kept, buckets, (row) => row.day, (row) => row.paid)],
       ["Invoiced (R)", tally(billed, buckets, (row) => row.day, (row) => row.total / 100)], ["Invoice payments (R)", received],
       ["New customers", tally(facts.customers, buckets, (row) => row.day)], ["Dates saved", tally(scoped.dates, buckets, (row) => row.day)],
@@ -148,14 +151,14 @@ export default function AnalyticsDesk({ facts }: { facts: Facts }) {
       <section id="an-part-orders" role="tabpanel" aria-labelledby="an-tab-orders" className="an-part" hidden={part !== "orders"}>
         <h2 className="sr-only" id="an-orders">Orders</h2>
       <div className="an-tiles">
-        <Tile label="New orders" value={whole(now.orders)} change={<Change now={now.orders} before={then?.orders} />} />
-        <Tile label="Confirmed" value={whole(now.confirmed)} change={<Change now={now.confirmed} before={then?.confirmed} />} />
-        <Tile label="Enquiries that became orders" value={percent(now.conversion)} change={<Change now={now.conversion} before={then?.conversion} points />} />
+        <Tile label="New orders" value={whole(status("enquiry"))} note="Waiting for you, as of today" />
+        <Tile label="Busy with" value={whole(status("deposit_paid", "baking", "ready"))} note="Confirmed, baking or ready, as of today" />
+        <Tile label="Coming up" value={whole(upcoming.length)} note="Cakes with a date still to come, as of today" />
+        <Tile label="Orders placed" value={whole(now.orders)} change={<Change now={now.orders} before={then?.orders} />} note={now.orders ? `${whole(now.confirmed)} confirmed, finished ones included` : undefined} />
         <Tile label="Cakes completed" value={whole(now.completed)} change={<Change now={now.completed} before={then?.completed} />} />
         <Tile label="Cancelled" value={whole(now.cancelled)} change={<Change now={now.cancelled} before={then?.cancelled} lessIsBetter />} />
-        <Tile label="Coming up" value={whole(upcoming.length)} note="Cakes with a date still to come, as of today" />
       </div>
-      <LineChart title="Orders over time" buckets={buckets} series={[{ name: "New orders", slot: 1, values: tally(scoped.orders, buckets, (row) => row.day) }, { name: "Cakes completed", slot: 2, values: tally(scoped.orders, buckets, (row) => row.done) }]} format={whole} />
+      <LineChart title="Orders over time" buckets={buckets} series={[{ name: "Orders placed", slot: 1, values: tally(scoped.orders, buckets, (row) => row.day) }, { name: "Cakes completed", slot: 2, values: tally(scoped.orders, buckets, (row) => row.done) }]} format={whole} />
       <div className="an-flow">
         <Bars title="Where orders are now" note="Orders placed in this period" rows={STATUS_LABELS.map(([status, label]) => ({ label, value: orders.filter((row) => row.status === status).length })).filter((row) => row.value || row.label !== "Cancelled")} none="No orders in this period." />
         <Bars title="Popular occasions" note="Orders placed in this period" rows={countBy(orders.map((row) => row.occasion || "Not given")).slice(0, 10)} none="No orders in this period." />
