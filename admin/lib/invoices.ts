@@ -151,7 +151,7 @@ export function parseInvoice(raw: unknown, vatRate = 0): { error: string; field?
   const discount = body.discount === undefined || body.discount === "" ? 0 : toCents(body.discount);
   if (discount === null) return { error: "Enter the discount as an amount, or leave it empty.", field: "discount" };
   const paid = body.amount_paid === undefined || body.amount_paid === "" ? 0 : toCents(body.amount_paid);
-  if (paid === null) return { error: "Enter the amount already paid as an amount, or leave it empty.", field: "amount_paid" };
+  if (paid === null) return { error: "Enter the deposit as an amount, or leave it empty.", field: "amount_paid" };
 
   const value: InvoiceInput = {
     order_id: order, bill_to_name: name, bill_to_email: email, bill_to_phone: phone, bill_to_address: address,
@@ -160,7 +160,7 @@ export function parseInvoice(raw: unknown, vatRate = 0): { error: string; field?
   const totals = invoiceTotals(value, vatRate);
   if (totals.subtotal_cents <= 0) return { error: "The invoice total must be more than R 0.00.", field: "item-0-unit_price" };
   if (discount > totals.subtotal_cents) return { error: "The discount cannot be more than the items.", field: "discount" };
-  if (paid > totals.total_cents) return { error: "The amount paid cannot be more than the invoice total.", field: "amount_paid" };
+  if (paid > totals.total_cents) return { error: "The deposit cannot be more than the invoice total.", field: "amount_paid" };
   if (totals.total_cents > MAX_CENTS) return { error: "That total is too large. Check the quantities and prices." };
   return { value, totals };
 }

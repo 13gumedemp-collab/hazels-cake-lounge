@@ -647,7 +647,7 @@ export default function InvoiceDesk({ invoices, orders, customers, savedCustomer
             {step === 3 && <section className="surface-card inv-card">
               <h3>Payment</h3>
               <div className="inv-grid inv-grid--two">
-                <label className="inv-field"><span>Already paid</span><MoneyInput {...bad("amount_paid")} value={form.amount_paid} onChange={(value) => set("amount_paid", value)} /></label>
+                <label className="inv-field"><span>Deposit</span><MoneyInput {...bad("amount_paid")} value={form.amount_paid} onChange={(value) => set("amount_paid", value)} /></label>
                 <div className="inv-field"><span>Payment due</span>
                   <BrandSelect label="Payment due" searchable={false} value={pickDate || !dueListed ? "pick" : form.due_date} options={[...dueChoices, { value: "pick", label: "Pick a date" }]} onChange={(value) => { setPickDate(value === "pick"); if (value !== "pick") set("due_date", value); }} />
                   {(pickDate || !dueListed) && <BrandDate label="Payment due date" field="due_date" invalid={problem?.field === "due_date"} describedBy={problem?.field === "due_date" ? "invoice-problem" : undefined} min={form.issue_date} value={form.due_date} onChange={(value) => set("due_date", value)} clearable />}
